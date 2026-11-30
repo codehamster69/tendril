@@ -17,6 +17,7 @@ test('tick column shows what each line spent, with the costliest line marked', a
   await expect(hot).toHaveCount(1);
   await expect(hot).toHaveText(/^\d+$/);
   expect(Number(await hot.textContent())).toBeGreaterThanOrEqual(50);
+  await expect(hot).toHaveAttribute('title', /\d+% of all bot ticks/);
   await press(page, '#btn-pause');
   // Editing a line clears its number.
   await page.evaluate(() => window.tendril!.editor.setSource('repeat forever:\n    till\n    wait 51\n    move east\n'));

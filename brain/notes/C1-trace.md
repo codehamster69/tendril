@@ -14,5 +14,5 @@ Every logged action now carries the source line (and tile) that asked for it, on
 Unit: `trace.test.ts`. e2e: `trace:` in `editor-features.spec.ts`. Screenshots: /mnt/project-files/control-room/C1/.
 
 ## Notes
-- The tick column still estimates per-line ticks from the heat; C2 can switch it to the exact tags.
+- C2 folded in: the tick column now uses the exact per-line ticks from the trace (falls back to the old estimate when there is no trace), and each number's tooltip adds its share of all bot ticks. No roster bars, per the cut plan.
 - Farm-level actions (buy plot, research) are not traced: they belong to no bot.

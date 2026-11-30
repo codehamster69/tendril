@@ -192,6 +192,8 @@ export interface Editor {
   showHeat(heat: [number, number][]): void;
   /** Feed the run's action log and line heat; the tick column shows what each line spent. `null` clears it. */
   showRunLog(log: readonly LogRow[] | null, heat?: readonly (readonly [number, number])[]): void;
+  /** Exact ticks per line (1-based) from the trace; `null` clears the tick column. */
+  showLineTicks(ticks: ReadonlyMap<number, number> | null): void;
   setFeatures(features: ReadonlySet<string> | null): void;
   /** The farm's research mask; completions then leave out crops and buildings you have not researched. `null` shows all. */
   setUnlocks(mask: number | null): void;
@@ -315,7 +317,7 @@ const markGutter = gutter({
 // ---- tick column ------------------------------------------------------------------------------------------------
 
 /** Ticks per line, keyed by the line's start position so edits move them and a touched line drops its number. */
-type TickItem = { ticks: number; hot: boolean };
+type TickItem = { ticks: number; hot: boolean; share: number };
 const setTicks = StateEffect.define<Map<number, number> | null>();
 const tickField = StateField.define<Map<number, TickItem>>({
   create: () => new Map(),
@@ -324,7 +326,9 @@ const tickField = StateField.define<Map<number, TickItem>>({
       const out = new Map<number, TickItem>();
       if (e.value) {
         const hot = hotLines(e.value);
-        for (const [line, ticks] of e.value) if (line >= 1 && line <= tr.state.doc.lines) out.set(tr.state.doc.line(line).from, { ticks, hot: hot.has(line) });
+        let total = 0;
+        for (const v of e.value.values()) total += v;
+        for (const [line, ticks] of e.value) if (line >= 1 && line <= tr.state.doc.lines) out.set(tr.state.doc.line(line).from, { ticks, hot: hot.has(line), share: total > 0 ? ticks / total : 0 });
       }
       return out;
     }
@@ -339,19 +343,20 @@ const tickField = StateField.define<Map<number, TickItem>>({
   },
 });
 class TickMarker extends GutterMarker {
-  constructor(readonly text: string, readonly hot: boolean) { super(); }
-  override eq(o: TickMarker): boolean { return o.text === this.text && o.hot === this.hot; }
+  constructor(readonly text: string, readonly hot: boolean, readonly share = 0) { super(); }
+  override eq(o: TickMarker): boolean { return o.text === this.text && o.hot === this.hot && o.share === this.share; }
   override toDOM(): HTMLElement {
     const el = document.createElement('span');
     el.textContent = this.text;
     if (this.hot) el.className = 'cm-tick-hot';
-    el.title = this.hot ? 'One of the costliest lines in the last run' : 'Ticks this line spent in the last run';
+    const pct = this.share > 0 ? ` · ${this.share >= 0.01 ? Math.round(this.share * 100) : '<1'}% of all bot ticks` : '';
+    el.title = (this.hot ? 'One of the costliest lines in the last run' : 'Ticks this line spent in the last run') + pct;
     return el;
   }
 }
 const tickGutter = gutter({
   class: 'cm-tick-gutter',
-  lineMarker: (v, block) => { const t = v.state.field(tickField).get(block.from); return t ? new TickMarker(t.ticks.toLocaleString(), t.hot) : null; },
+  lineMarker: (v, block) => { const t = v.state.field(tickField).get(block.from); return t ? new TickMarker(t.ticks.toLocaleString(), t.hot, t.share) : null; },
   lineMarkerChange: (u) => u.docChanged || u.transactions.some((tr) => tr.effects.some((e) => e.is(setTicks))),
   initialSpacer: () => new TickMarker('0000', false),
   domEventHandlers: { mousedown(view, block) { lineTrace.get(view)?.(view.state.doc.lineAt(block.from).number, true); return true; } },
@@ -620,6 +625,7 @@ export function createEditor(container: HTMLElement, storageKey: string, fallbac
       if (!log) { runTicks.reset(); view.dispatch({ effects: setTicks.of(null) }); return; }
       view.dispatch({ effects: setTicks.of(runTicks.feed(view.state.doc.toString(), log, heat)) });
     },
+    showLineTicks(ticks) { view.dispatch({ effects: setTicks.of(ticks ? new Map(ticks) : null) }); },
     setFeatures(f) { allowedFeatures = f; },
     setUnlocks(mask) { unlockMask = mask; },
     revealLine(line, opts) {
