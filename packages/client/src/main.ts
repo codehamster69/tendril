@@ -4,7 +4,6 @@ import { createEditor, EXAMPLES } from './editor';
 import { FarmView } from './farm-view';
 import { GameLoop } from './game-loop';
 import { RealSim } from './real-sim';
-import { mountReference } from './reference';
 import { mountIslandHud } from './island-hud';
 import { mountDebugger } from './debugger';
 import { mountConsole } from './console-panel';
@@ -17,6 +16,7 @@ import { mountNotice } from './notice';
 import { mountUpdates } from './updates';
 import { isFirstRun, mountFirstRun } from './firstrun';
 import { mountPackets } from './packets';
+import { mountFullProgram } from './full-program';
 import { mountProgression, selectedLesson } from './progression';
 import { mountCatalogue } from './catalogue-view';
 import { mountRating } from './rating';
@@ -26,6 +26,7 @@ import { worldSeedOf } from './challenge-setup';
 import { mountGoalHud } from './goal-hud';
 import { mountRival } from './machine';
 import { FarmApi, signedInHint, wireSiteLinks } from './api-client';
+import { startAnalytics, track } from './funnel';
 import { mountJoinDuel } from './join-duel';
 import { mountAutoSync } from './autosync';
 import { mountSound } from './sound';
@@ -49,6 +50,8 @@ function isFirstVisit(): boolean {
 }
 initSettings();
 wireSiteLinks();
+startAnalytics();
+if (location.protocol !== 'app:') track('play_open');
 mountJoinDuel();
 mountSound();
 const query = new URLSearchParams(location.search);
@@ -89,12 +92,12 @@ const perf = mountPerfMeter({ renderInfo: () => view.renderInfo(), canvas: docum
 mountControls({ loop, editor });
 mountConsole(editor);
 mountDebugger();
-mountReference((code) => editor.setSource(editor.getSource() + '\n' + code + '\n'));
 mountIslandHud(view, () => sim.meta.seed, () => scenario.tickLimit ?? null);
 if (challenge) view.setMarket(challenge.market ?? null, { opensInDays: marketOpensIn(challenge) });
 mountProgression({ loop, editor, view, api });
 if (firstRun) mountFirstRun({ editor });
 if (!stress) mountPackets({ editor, api, mode });
+mountFullProgram({ editor });
 if (challenge) mountRival({ api, challenge }); // before the HUD, the result screen and the start card, which read it
 if (challenge) mountArena({ loop, api, challenge });
 if (challenge) mountResultScreen({ loop, api, challenge, view });
@@ -103,15 +106,16 @@ mountNotice({ live: mode === 'live', verified: sim.ranked });
 mountUpdates();
 mountRating(api);
 mountAccount(api, sim);
-mountStage({ loop, editor, api, current: isSeason ? 'season' : mode, ranked: sim.ranked }); // last: it moves panels that the mounts above create
+mountStage({ loop, editor, api, current: isSeason ? 'season' : mode, ranked: sim.ranked }); // last: it builds the workbench from the nodes the mounts above create
 mountStartCard({ loop, skip: !!stress || firstRun, info: challenge ? challengeCardInfo(challenge) : mode === 'campaign' ? { eyebrow: `Lesson · ${lesson.title}`, goal: lesson.goal, par: null, ticks: lesson.tickLimit } : null });
 mountCatalogue({ editor }); // after the stage: it badges the menu button and entry
 mountWorldFeedback({ view, editor });
+if (!stress) { const run = loop.run.bind(loop); loop.run = () => { track('run_code'); run(); }; } // M1: "ran code" counter
 mountLiveCode({ loop, editor });
 if (!stress) mountDryRun({ loop, editor }); // after the stage: it adds a button to the transport bar
 if (!stress && sim.ranked) mountWelcomeBack({ sim, api, revealLine: (line) => editor.revealLine(line) });
 if (sim.ranked) mountAutoSync(api, sim, document.getElementById('mode-note'));
-window.addEventListener('tendril:snapshot', (event) => view.update((event as CustomEvent).detail));
+window.addEventListener('tendril:snapshot', (event) => { const snap = (event as CustomEvent).detail; view.update(snap); if (typeof snap?.unlocks === 'number') editor.setUnlocks(snap.unlocks); });
 
 declare global { interface Window { tendril?: { sim: RealSim; editor: typeof editor; loop: GameLoop; view: FarmView; perf: typeof perf } } }
 if (import.meta.env.DEV || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) window.tendril = { sim, editor, loop, view, perf };
@@ -123,12 +127,7 @@ examples.addEventListener('change', () => {
   if (example && confirm('Replace your editor draft with this example? The farm is kept.')) { editor.setSource(example.source); editor.setErrors([]); editor.setDiagnostics([]); }
   examples.value = '';
 });
-for (const tab of document.querySelectorAll<HTMLButtonElement>('.deck-tabs button')) tab.addEventListener('click', () => {
-  for (const t of document.querySelectorAll<HTMLButtonElement>('.deck-tabs button')) t.setAttribute('aria-selected', String(t === tab));
-  for (const p of document.querySelectorAll<HTMLElement>('#view .deck')) p.hidden = p.id !== `deck-${tab.dataset.tab}`;
-});
-
-document.querySelector('.skip-link')?.addEventListener('click', (e) => { e.preventDefault(); editor.revealLine(1); });
+document.querySelector('.skip-link')?.addEventListener('click', (e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('tendril:open-panel', { detail: { id: 'code' } })); editor.revealLine(1); });
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && sim.latest()) void sim.flush().catch(() => {}); });
 window.addEventListener('pagehide', () => { loop.dispose(); view.dispose(); sim.dispose(); });

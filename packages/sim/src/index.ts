@@ -17,7 +17,7 @@ export type {
   Farm, Setup, Goal, GoalKind, Picture, BriefState, World, Order, LogEntry, Snapshot, SnapshotTile, SnapshotBot, ScanResult, Segment, Bot, Plot,
 } from './types.ts';
 export {
-  MARKET, MARKET_EPOCH, baseMarket, describeMarket, blendedTarget, dailyRulesVersion, daysUntilMarket, isMarketTable, marketActive, marketPrices, nextMarket,
+  MARKET, MARKET_EPOCH, MARKET_SCHEDULED, baseMarket, describeMarket, blendedTarget, dailyRulesVersion, daysUntilMarket, isMarketTable, marketActive, marketPrices, nextMarket,
   nextMultipliers, observedShares, rawTarget, replayStats, marketAllowed, marketFits,
   SILO_EPOCH, SILO_EPOCH_MS, siloActive, seasonRulesVersion, endlessSiloTick, withEndlessSilos,
 } from './arena.ts';

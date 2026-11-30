@@ -19,10 +19,9 @@ export const GROUPS: SiteGroup[] = [
     { href: '/docs/how-to-play/', title: 'How the farm works', hint: 'Crops, bots and money' },
   ] },
   { title: 'Community', links: [
-    { href: '/bench/', title: 'Bench', hint: 'Humans against AI models' },
+    { href: '/docs/competing/', title: 'Competing', hint: 'Daily, boards, rating and models' },
     { href: '/gallery/', title: 'Gallery', hint: 'Farms and pictures players made', when: '/gallery/' },
     { href: '/seeds/', title: 'Seed packets', hint: 'Programs to copy and remix', when: '/seeds/' },
-    { href: '/season-1/', title: 'Season 1', hint: 'The weekly season' },
     { href: '/duel/', title: 'Duels', hint: 'Race a friend on the same farm' },
   ] },
 ];

@@ -1,10 +1,11 @@
 import type { AssignOp, BinaryOp, Expr, Pos, Stmt } from './ast.ts';
-import { API, CONSTANTS } from './api.ts';
+import { API, CONSTANTS, SOFT_NAMES } from './api.ts';
 import { didYouMean, type Diagnostic, SproutError, suggest } from './errors.ts';
 import { lex, type Token } from './lexer.ts';
 import { desugar, rewriteCond, tendBody, TEND_WORDS, unlessBody } from './tend.ts';
-import type { TendNode, TendRule, TendTarget, WhenNode } from './tend.ts';
-export interface Program { body: Stmt[] }
+import type { CrewInfo, CrewNode, TendNode, TendRule, TendTarget, WhenNode, ZoneInfo, ZoneNode } from './tend.ts';
+/** `zones` and `crews` list what the program declared, for the editor and the farm view; the body is ordinary Sprout. */
+export interface Program { body: Stmt[]; zones: ZoneInfo[]; crews: CrewInfo[] }
 export interface CompileOptions { features?: ReadonlySet<string> }
 const pos = (t: Pos): Pos => ({ line: t.line, col: t.col, endCol: t.endCol });
 const PRECEDENCE: Record<string, number> = { or: 1, and: 2, '==': 4, '!=': 4, '<': 4, '<=': 4, '>': 4, '>=': 4, is: 4, in: 4, not: 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 };
@@ -14,6 +15,8 @@ class Parser {
   inRule = false;
   /** Block nesting, and how deep inside a rule body we are (a `when` or `tend` cannot start there). */
   depth = 0; ruleDepth = 0;
+  /** The block depth of a crew's own body, where a `when` rule may start a line. */
+  crewLevel = -1;
   constructor(private tokens: Token[]) {}
   get t(): Token { return this.tokens[this.i]!; }
   take(): Token { return this.tokens[this.i++]!; }
@@ -79,8 +82,11 @@ class Parser {
   statement(): Stmt {
     const t = this.t, p = pos(t), k = t.text;
     if (k === 'tend' && this.colonOnLine(true)) return this.tendBlock();
+    if (k === 'crew' && this.tokens[this.i + 1]?.kind === 'word' && this.tokens[this.i + 2]?.text === ',' && this.colonOnLine(true)) return this.crewBlock();
+    if (k === 'rest' && this.tokens[this.i + 1]?.text === ':' && this.tokens[this.i + 2]?.kind === 'newline') return this.crewBlock();
+    if (k === 'zone' && this.tokens[this.i + 1]?.kind === 'word' && this.tokens[this.i + 2]?.text === '=' && this.tokens[this.i + 3]?.text === 'region') return this.zoneStmt();
     if (k === 'when' && this.colonOnLine(false)) {
-      if (this.depth > 0 || this.ruleDepth > 0) this.fail('A top-level `when` rule belongs at the start of your program, or inside a `tend` block, not inside another block.');
+      if ((this.depth > 0 && this.depth !== this.crewLevel) || this.ruleDepth > 0) this.fail('A top-level `when` rule belongs at the start of your program, or inside a `tend` block, not inside another block.');
       const rule = this.rule();
       return { k: 'when', cond: rule.cond, body: rule.body, pos: rule.pos } as WhenNode as unknown as Stmt;
     }
@@ -141,6 +147,41 @@ class Parser {
     }
     return last && prev === ':';
   }
+  /** `crew name, N bots:` or `rest:` and its indented body. Only at the top of a program. */
+  crewBlock(): Stmt {
+    const head = this.take(), p = pos(head);
+    if (this.depth > 0 || this.ruleDepth > 0) this.fail('A `crew` belongs at the start of a line, not inside another block.');
+    let name = 'rest', count: number | null = null;
+    if (head.text === 'crew') {
+      name = this.name().text; this.need(',');
+      const n = this.take();
+      if (n.kind !== 'number' || Number(n.text.replace(/_/g, '')) < 1) this.fail('Say how many bots the crew has, for example `crew pickers, 2 bots:`.');
+      count = Number(n.text.replace(/_/g, ''));
+      if (this.t.kind !== 'word' || !['bot', 'bots'].includes(this.t.text)) this.fail(`Write \`bots\` after the number, like \`crew ${name}, ${count} bots:\`.${this.t.kind === 'word' ? didYouMean(this.t.text, ['bot', 'bots']) : ''}`);
+      this.take();
+    }
+    this.need(':'); this.need('\n'); this.need('INDENT');
+    this.depth++; this.crewLevel = this.depth;
+    const body = this.statements();
+    this.depth--; this.crewLevel = -1;
+    this.need('DEDENT');
+    return { k: 'crew', name, count, body, pos: p } as CrewNode as unknown as Stmt;
+  }
+  /** `zone name = region x1, y1 to x2, y2` with plain numbers for the corners. */
+  zoneStmt(): Stmt {
+    const head = this.take(), p = pos(head);
+    if (this.depth > 0 || this.ruleDepth > 0) this.fail('A `zone` belongs at the start of a line, not inside another block.');
+    const name = this.name().text; this.need('='); this.need('region');
+    const corner = (): number => {
+      const e = this.expression();
+      if (e.k === 'int') return e.v;
+      if (e.k === 'unary' && e.op === '-' && e.e.k === 'int') return -e.e.v;
+      return this.fail('A zone corner is a plain number, like `zone beds = region 1, 0 to 9, 5`. That keeps the zone drawable on the farm.');
+    };
+    const x1 = corner(); this.need(','); const y1 = corner(); this.need('to'); const x2 = corner(); this.need(','); const y2 = corner();
+    this.need('\n');
+    return { k: 'zone', name, x1, y1, x2, y2, pos: p } as ZoneNode as unknown as Stmt;
+  }
   /** `tend every tile:`, `tend <list>:` or `tend region x1, y1 to x2, y2:` and its indented `when` rules. */
   tendBlock(): Stmt {
     const head = this.take(), p = pos(head);
@@ -150,6 +191,8 @@ class Parser {
     else if (this.eat('region')) {
       const x1 = this.expression(); this.need(','); const y1 = this.expression(); this.need('to'); const x2 = this.expression(); this.need(','); const y2 = this.expression();
       target = { kind: 'region', x1, y1, x2, y2 };
+    } else if (this.t.text === 'zone' && this.tokens[this.i + 1]?.kind === 'word' && this.tokens[this.i + 2]?.text === ':') {
+      this.take(); const n = this.take(); target = { kind: 'zone', name: n.text, namePos: pos(n) };
     } else target = { kind: 'list', expr: this.expression() };
     this.need(':'); this.need('\n'); this.need('INDENT');
     const rules: TendRule[] = [];
@@ -201,21 +244,79 @@ class Parser {
     return body;
   }
 }
+/**
+ * The job board, written in Sprout over `shared` (docs/LANGUAGE.md section 12). It is added in front of a program only when the
+ * program uses `post` or `take` without defining that name itself, so every other program compiles to the same code as before.
+ */
+const BOARD = 200;
+const PRELUDE: Record<string, string> = {
+  post: `define post(kind, where):
+    if "_jobs" not in shared:
+        shared._jobs = []
+    if len(shared._jobs) < ${BOARD}:
+        waiting = false
+        for each job in shared._jobs:
+            if job.kind == kind and job.x == where.x and job.y == where.y:
+                waiting = true
+        if not waiting:
+            append shared._jobs, {kind: kind, x: where.x, y: where.y, by: my_id(), t: tick()}
+`,
+  take: `define take(kind):
+    if "_jobs" not in shared:
+        return none
+    place = 0
+    for each job in shared._jobs:
+        if job.kind == kind:
+            remove shared._jobs, place
+            return {x: job.x, y: job.y}
+        place += 1
+    return none
+`,
+};
+/** The prelude statements for the board words a program uses, every node placed on the line of the first use. */
+function boardPrelude(program: Program, bound: Set<string>): Stmt[] {
+  const first = new Map<string, Pos>();
+  const find = (v: unknown): void => {
+    if (!v || typeof v !== 'object') return;
+    if (Array.isArray(v)) { for (const x of v) find(x); return; }
+    const o = v as Record<string, unknown>;
+    if (o.k === 'name' && typeof o.name === 'string' && o.name in PRELUDE && !first.has(o.name)) first.set(o.name, o.pos as Pos);
+    for (const [key, x] of Object.entries(o)) if (key !== 'pos') find(x);
+  };
+  find(program.body);
+  const out: Stmt[] = [];
+  for (const [name, at] of first) {
+    if (bound.has(name)) continue;
+    const stmts = new Parser(lex(PRELUDE[name]!)).statements();
+    const place = (v: unknown): void => {
+      if (!v || typeof v !== 'object') return;
+      if (Array.isArray(v)) { for (const x of v) place(x); return; }
+      const o = v as Record<string, unknown>;
+      if ('pos' in o) { o.pos = pos(at); o.gen = true; }
+      if ('namePos' in o) o.namePos = pos(at);
+      for (const x of Object.values(o)) place(x);
+    };
+    place(stmts); out.push(...stmts);
+  }
+  return out;
+}
 export function compile(source: string, opts: CompileOptions = {}): { program: Program | null; diagnostics: Diagnostic[] } {
   const diagnostics: Diagnostic[] = [];
   try {
     const parser = new Parser(lex(source)); const statements = parser.statements();
     if (parser.t.kind !== 'eof') parser.fail('Unexpected indentation.');
-    const program = { body: desugar(statements, opts.features, diagnostics) };
+    const program: Program = desugar(statements, opts.features, diagnostics);
     if (diagnostics.some((d) => d.severity === 'error')) return { program: null, diagnostics };
     const names = new Set([...API.map((a) => a.name), ...CONSTANTS]);
+    /** Names the program itself binds (variables, loop names, functions, parameters). */
+    const bound = new Set<string>();
     const collect = (v: unknown): void => {
       if (!v || typeof v !== 'object') return;
       if (Array.isArray(v)) { for (const x of v) collect(x); return; }
       const o = v as Record<string, unknown>;
-      if (o.k === 'assign' && (o.target as Expr).k === 'name') names.add((o.target as Extract<Expr, { k: 'name' }>).name);
-      if (['foreach', 'forrange', 'define'].includes(o.k as string)) names.add(o.name as string);
-      if (o.k === 'define') for (const param of o.params as { name: string }[]) names.add(param.name);
+      if (o.k === 'assign' && (o.target as Expr).k === 'name') { const n = (o.target as Extract<Expr, { k: 'name' }>).name; names.add(n); bound.add(n); }
+      if (['foreach', 'forrange', 'define'].includes(o.k as string)) { names.add(o.name as string); bound.add(o.name as string); }
+      if (o.k === 'define') for (const param of o.params as { name: string }[]) { names.add(param.name); bound.add(param.name); }
       for (const [key, x] of Object.entries(o)) if (key !== 'pos') collect(x);
     };
     collect(program);
@@ -225,14 +326,17 @@ export function compile(source: string, opts: CompileOptions = {}): { program: P
       if (Array.isArray(v)) { for (const x of v) visit(x); return; }
       const o = v as Record<string, unknown>, p = o.pos as Pos;
       if (o.k === 'name' && !names.has(o.name as string)) error(p, `I don't know what \`${o.name}\` means.${didYouMean(o.name as string, o.cond && suggest(o.name as string, TEND_WORDS) ? TEND_WORDS : names)}`);
-      if (o.k === 'assign') { const target = o.target as Expr; if (target.k === 'name' && (API.some((a) => a.name === target.name) || CONSTANTS.includes(target.name))) error(target.pos, 'Choose a variable name that is not a built-in.'); }
+      if (o.k === 'assign') { const target = o.target as Expr; if (target.k === 'name' && ((API.some((a) => a.name === target.name) && !SOFT_NAMES.has(target.name)) || CONSTANTS.includes(target.name))) error(target.pos, 'Choose a variable name that is not a built-in.'); }
       const features: Record<string, string> = { forever: 'repeat', times: 'repeat', assign: 'variables', if: 'if', while: 'while', foreach: 'for', forrange: 'for', define: 'functions', list: 'lists', record: 'records' };
       const feature = o.k === 'name' ? API.find((a) => a.name === o.name)?.feature : features[o.k as string];
       if (feature && !o.gen && opts.features && !opts.features.has(feature)) error(p, `The ${feature} feature is locked. Complete its campaign lesson first.`);
       for (const [key, x] of Object.entries(o)) if (key !== 'pos') visit(x);
     };
     visit(program);
-    return { program: diagnostics.some((d) => d.severity === 'error') ? null : program, diagnostics };
+    if (diagnostics.some((d) => d.severity === 'error')) return { program: null, diagnostics };
+    const prelude = boardPrelude(program, bound);
+    if (prelude.length) program.body = [...prelude, ...program.body];
+    return { program, diagnostics };
   } catch (e) {
     const x = e as Error & Partial<Pos>;
     return { program: null, diagnostics: [{ line: x.line ?? 1, col: x.col ?? 1, endCol: x.endCol ?? (x.col ?? 1) + 1, message: x.message ?? 'Invalid program.', severity: 'error' }] };
