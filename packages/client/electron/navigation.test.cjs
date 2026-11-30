@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { test } = require('node:test');
-const { entryURL, allowsNavigation, hardenContents, isAllowedExternalURL, isAllowedSiteURL } = require('./navigation.cjs');
+const { entryURL, allowsNavigation, hardenContents, isPopoutURL, isAllowedExternalURL, isAllowedSiteURL } = require('./navigation.cjs');
 const { DEFAULT_API_ORIGIN, apiOrigin } = require('./config.cjs');
 const { readFileSync } = require('node:fs');
 const nodePath = require('node:path');
@@ -80,9 +80,38 @@ test('navigation, frames, redirects, webviews and all new windows are guarded', 
   let blocked = false;
   contents.emit('will-attach-webview', { preventDefault() { blocked = true; } });
   assert.equal(blocked, true);
-  for (const url of [file, 'https://example.com', 'javascript:alert(1)']) {
-    assert.deepEqual(openWindow({ url }), { action: 'deny' });
+  for (const url of [file, 'https://example.com', 'javascript:alert(1)', 'app://tendril/popout.html?x=1', 'app://tendril/popout.html#x', 'app://other/popout.html', 'app://tendril/other.html']) {
+    assert.deepEqual(openWindow({ url }), { action: 'deny' }, url);
   }
+});
+
+test('the pop-out host page is the one window the app may open, sandboxed and without the desktop bridge', () => {
+  const contents = new EventEmitter();
+  let openWindow;
+  contents.setWindowOpenHandler = (handler) => { openWindow = handler; };
+  hardenContents(contents, file);
+  const result = openWindow({ url: 'app://tendril/popout.html' });
+  assert.equal(result.action, 'allow');
+  const prefs = result.overrideBrowserWindowOptions.webPreferences;
+  assert.equal(prefs.sandbox, true);
+  assert.equal(prefs.nodeIntegration, false);
+  assert.equal(prefs.contextIsolation, true);
+  assert.equal('preload' in prefs, false);
+  assert.equal(isPopoutURL('app://tendril/popout.html', file), true);
+  assert.equal(isPopoutURL('http://localhost:5173/popout.html', 'http://localhost:5173/'), true);
+  assert.equal(isPopoutURL('http://localhost:5174/popout.html', 'http://localhost:5173/'), false);
+  // The child it makes cannot navigate or open windows of its own.
+  let child;
+  const childContents = new EventEmitter();
+  childContents.setWindowOpenHandler = (handler) => { child = handler; };
+  contents.emit('did-create-window', { setMenuBarVisibility() {}, webContents: childContents });
+  let blocked = false;
+  childContents.emit('will-navigate', { url: 'https://example.com', preventDefault() { blocked = true; } });
+  assert.equal(blocked, true);
+  blocked = false;
+  childContents.emit('will-frame-navigate', { url: 'app://tendril/popout.html', preventDefault() { blocked = true; } });
+  assert.equal(blocked, false); // its own first load
+  assert.deepEqual(child({ url: 'app://tendril/popout.html' }), { action: 'deny' });
 });
 
 test('the app scheme serves only files inside the built client', () => {

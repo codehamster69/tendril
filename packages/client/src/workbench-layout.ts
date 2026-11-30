@@ -80,10 +80,11 @@ export function sizesOf(root: Node, width: number, height: number): { id: PanelI
 // ---- saved layout ----
 export const LAYOUT_KEY = 'tendril.workbench.layout';
 export const LAYOUT_VERSION = 1;
-export interface Saved { v: typeof LAYOUT_VERSION; layout: unknown; panels: PanelId[] }
+/** `at` is when it was saved (ms), so this device and the account can tell which copy is newer; old saves have none (0). */
+export interface Saved { v: typeof LAYOUT_VERSION; layout: unknown; panels: PanelId[]; at: number }
 
 /** What goes into storage: the dockview layout plus the list of open panels (used to validate it on the way back). */
-export const encodeLayout = (layout: unknown, panels: PanelId[]): string => JSON.stringify({ v: LAYOUT_VERSION, layout, panels } satisfies Saved);
+export const encodeLayout = (layout: unknown, panels: PanelId[], at = Date.now()): string => JSON.stringify({ v: LAYOUT_VERSION, layout, panels, at } satisfies Saved);
 
 /** Reads a saved layout; anything unexpected (wrong version, unknown panel, farm or code missing, bad JSON) gives null, meaning "use the default". */
 export function decodeLayout(raw: string | null): Saved | null {
@@ -96,7 +97,34 @@ export function decodeLayout(raw: string | null): Saved | null {
   const panels = d.panels as unknown[];
   if (!panels.every(isPanelId) || new Set(panels).size !== panels.length) return null;
   if (!panels.includes('farm') || !panels.includes('code')) return null;
-  return { v: LAYOUT_VERSION, layout: d.layout, panels: panels as PanelId[] };
+  return { v: LAYOUT_VERSION, layout: d.layout, panels: panels as PanelId[], at: typeof d.at === 'number' && Number.isFinite(d.at) && d.at > 0 ? d.at : 0 };
+}
+
+// ---- account sync and pop-out windows ----
+/** Which way a signed-in player's layout moves: the newer copy wins; a layout never saved on the account is pushed up. */
+export function syncDirection(local: Saved | null, remote: Saved | null): 'push' | 'pull' | 'none' {
+  if (!remote) return local ? 'push' : 'none';
+  if (!local) return 'pull';
+  return remote.at > local.at ? 'pull' : remote.at < local.at ? 'push' : 'none';
+}
+
+interface Box { left: number; top: number; width: number; height: number }
+const isBox = (b: unknown): b is Box => typeof b === 'object' && b !== null && ['left', 'top', 'width', 'height'].every((k) => Number.isFinite((b as Record<string, unknown>)[k]));
+
+/**
+ * Pop-out windows remember where they sat on the screen they were saved on. A layout that came from the account may
+ * come from a bigger screen, so each window is kept inside this one (and a bad box is dropped, so the window opens where the OS puts it).
+ */
+export function fitPopouts(layout: unknown, screenWidth: number, screenHeight: number): unknown {
+  if (typeof layout !== 'object' || layout === null || !Array.isArray((layout as { popoutGroups?: unknown }).popoutGroups)) return layout;
+  const groups = ((layout as { popoutGroups: unknown[] }).popoutGroups).map((g) => {
+    if (typeof g !== 'object' || g === null) return g;
+    const { position, ...rest } = g as { position?: unknown };
+    if (!isBox(position)) return rest;
+    const width = Math.max(320, Math.min(Math.round(position.width), screenWidth)), height = Math.max(200, Math.min(Math.round(position.height), screenHeight));
+    return { ...rest, position: { width, height, left: Math.max(0, Math.min(Math.round(position.left), screenWidth - width)), top: Math.max(0, Math.min(Math.round(position.top), screenHeight - height)) } };
+  });
+  return { ...(layout as object), popoutGroups: groups };
 }
 
 // ---- phone mode ----

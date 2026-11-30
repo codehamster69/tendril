@@ -3,9 +3,10 @@
 import 'dockview-core/dist/styles/dockview.css';
 import { createDockview, type DockviewApi, type IContentRenderer, type IDockviewPanel, type GroupPanelPartInitParameters, type ITabRenderer, type TabPartInitParameters } from 'dockview-core';
 import './workbench.css';
-import { el } from './palette';
+import { el, toast } from './palette';
+import { FarmApi, isDesktop, signedInHint, type Profile } from './api-client';
 import {
-  DEFAULT_PRESET, LAYOUT_KEY, PANELS, PHONE_SPLIT_KEY, PHONE_TABS, PHONE_TAB_KEY, PRESETS, clampSplit, decodeLayout, encodeLayout, firstPanel, isPanelId, isPhone,
+  DEFAULT_PRESET, LAYOUT_KEY, fitPopouts, syncDirection, PANELS, PHONE_SPLIT_KEY, PHONE_TABS, PHONE_TAB_KEY, PRESETS, clampSplit, decodeLayout, encodeLayout, firstPanel, isPanelId, isPhone,
   sizesOf, stepsOf, titleOf, type Node, type PanelId, type PresetId,
 } from './workbench-layout';
 
@@ -60,20 +61,32 @@ class Body implements IContentRenderer {
 
 class Tab implements ITabRenderer {
   readonly element = el('div', { class: 'wb-tab' });
+  constructor(private popOut: ((id: PanelId) => void) | null) {}
   init(p: TabPartInitParameters): void {
     const id = p.api.id as PanelId;
     this.element.dataset.panel = id;
     this.element.append(el('span', { class: 'wb-tab-title', text: p.title ?? titleOf(id) }));
+    if (this.popOut) {
+      const pop = el('button', { class: 'wb-tab-pop', type: 'button', 'aria-label': `Pop out ${titleOf(id)} into its own window`, title: 'Pop out into its own window', text: '↗' });
+      pop.addEventListener('pointerdown', (e) => e.stopPropagation());
+      pop.addEventListener('click', (e) => { e.stopPropagation(); this.popOut?.(id); });
+      this.element.append(pop);
+    }
     if (!pinned(id)) {
       const close = el('button', { class: 'wb-tab-close', type: 'button', 'aria-label': `Close ${titleOf(id)}`, title: 'Close (Ctrl+W)', text: '×' });
       close.addEventListener('pointerdown', (e) => e.stopPropagation());
       close.addEventListener('click', (e) => { e.stopPropagation(); p.api.close(); });
       this.element.append(close);
     }
-    this.element.addEventListener('dblclick', (e) => { if ((e.target as HTMLElement).closest('.wb-tab-close')) return; if (p.api.isMaximized()) p.api.exitMaximized(); else p.api.maximize(); });
+    this.element.addEventListener('dblclick', (e) => { if ((e.target as HTMLElement).closest('.wb-tab-close, .wb-tab-pop')) return; if (p.api.isMaximized()) p.api.exitMaximized(); else p.api.maximize(); });
     this.element.addEventListener('auxclick', (e) => { if (e.button === 1 && !pinned(id)) { e.preventDefault(); p.api.close(); } });
   }
 }
+
+/** Pop-out is a desktop feature: the app shell (or its bridge) has to be there, since a browser tab would just spawn blocked popups. */
+const canPopout = isDesktop || (typeof window !== 'undefined' && 'tendrilDesktop' in window);
+/** The pop-out host page sits next to the entry page (app://tendril/popout.html in the desktop app). */
+const POPOUT_URL = new URL('popout.html', location.href).href;
 
 export function mountWorkbench({ content }: WorkbenchOptions): Workbench {
   const body = document.body;
@@ -86,6 +99,12 @@ export function mountWorkbench({ content }: WorkbenchOptions): Workbench {
   const park = el('div', { id: 'wb-park', hidden: '', 'aria-hidden': 'true' });
   body.append(park);
   for (const p of PANELS) park.append(content(p.id));
+  if (canPopout) {
+    // A panel in its own window (or on its way there) is not in this document, but the other modules look their elements up by id at any time.
+    const nodes = PANELS.map((p) => content(p.id));
+    const find = document.getElementById.bind(document);
+    document.getElementById = (id: string): HTMLElement | null => find(id) ?? nodes.reduce<HTMLElement | null>((hit, n) => hit ?? (n.id === id ? n : n.querySelector<HTMLElement>(`#${CSS.escape(id)}`)), null);
+  }
   let building = false;
   let phoneMode = isPhone(window.innerWidth);
   const menus: { button: HTMLButtonElement; menu: HTMLElement; fill: () => void }[] = []; // declared early: layout events can fire as soon as the dock exists
@@ -99,8 +118,9 @@ export function mountWorkbench({ content }: WorkbenchOptions): Workbench {
     theme: { name: 'tendril', className: 'dockview-theme-tendril' },
     defaultTabComponent: 'tab',
     disableFloatingGroups: true,
+    popoutUrl: POPOUT_URL,
     createComponent: (o) => new Body(o.name as PanelId, content(o.name as PanelId), park, (id, shown) => { if (id === 'farm') farmVisible(shown); }, register),
-    createTabComponent: () => new Tab(),
+    createTabComponent: () => new Tab(canPopout ? (id) => popOut(id) : null),
   });
 
   const addPanel = (id: PanelId, position?: { referencePanel: string; direction: 'right' | 'below' | 'within' }): IDockviewPanel =>
@@ -108,7 +128,7 @@ export function mountWorkbench({ content }: WorkbenchOptions): Workbench {
 
   const layoutSize = (): { width: number; height: number } => ({ width: root.clientWidth || window.innerWidth, height: root.clientHeight || window.innerHeight });
 
-  const build = (tree: Node): void => {
+  const build = (tree: Node, persist = true): void => {
     building = true;
     try {
       api.clear();
@@ -123,14 +143,26 @@ export function mountWorkbench({ content }: WorkbenchOptions): Workbench {
       };
       active(tree);
     } finally { building = false; }
-    save();
+    if (persist) save();
   };
 
   // Maximising another group hides the farm without changing its tab state, so the farm hears about that too.
   api.onDidMaximizedGroupChange(() => { const f = panelOf('farm'); if (!phoneMode && f) farmVisible(f.api.isVisible && (!api.hasMaximizedGroup() || f.group.api.isMaximized())); });
-  const save = (): void => { if (!phoneMode || api.panels.length) put(LAYOUT_KEY, encodeLayout(api.toJSON(), openIds())); };
+  // Once the window is going away its pop-outs are closed and dock back, which must not overwrite the layout that had them out.
+  let closing = false;
+  let account: FarmApi | null = null;
+  let pulling: Promise<void> | null = null;
+  let pushTimer = 0;
+  const save = (): void => { if (closing || !api.panels.length) return; put(LAYOUT_KEY, encodeLayout(api.toJSON(), openIds())); schedulePush(); };
   let saveTimer = 0;
-  api.onDidLayoutChange(() => { if (building) return; window.clearTimeout(saveTimer); saveTimer = window.setTimeout(save, 200); refreshMenus(); });
+  const saveSoon = (): void => { if (building || closing) return; window.clearTimeout(saveTimer); saveTimer = window.setTimeout(save, 200); };
+  api.onDidLayoutChange(() => { saveSoon(); refreshMenus(); });
+  // Moving or resizing a pop-out window changes the saved box but not the layout tree.
+  api.onDidPopoutGroupPositionChange(saveSoon);
+  api.onDidPopoutGroupSizeChange(saveSoon);
+  const leaving = (): void => { if (closing) return; window.clearTimeout(saveTimer); if (!phoneMode) save(); closing = true; };
+  window.addEventListener('beforeunload', leaving);
+  window.addEventListener('pagehide', leaving);
 
   const restore = (): void => {
     const saved = decodeLayout(get(LAYOUT_KEY));
@@ -144,7 +176,8 @@ export function mountWorkbench({ content }: WorkbenchOptions): Workbench {
         return;
       } catch { building = false; del(LAYOUT_KEY); }
     }
-    build(PRESETS[DEFAULT_PRESET].tree());
+    // A layout nobody chose is not saved: it must not look newer than the one on the player's account.
+    build(PRESETS[DEFAULT_PRESET].tree(), false);
   };
   restore();
 
@@ -174,7 +207,7 @@ export function mountWorkbench({ content }: WorkbenchOptions): Workbench {
   window.addEventListener('tendril:debug', (e) => { if ((e as CustomEvent<{ paused: unknown }>).detail.paused) open('debugger', false); });
 
   // Ctrl/Alt+1..9 focus a panel; Ctrl/Alt+W closes the focused one; Ctrl/Cmd+E jumps to the code. Capture phase, so the editor cannot swallow them.
-  window.addEventListener('keydown', (e) => {
+  const onKey = (e: KeyboardEvent): void => {
     if (e.shiftKey || e.defaultPrevented) return;
     const mod = (e.ctrlKey || e.altKey) && !(e.ctrlKey && e.altKey) && !e.metaKey;
     const digit = /^[1-9]$/.test(e.key) ? Number(e.key) : /^Digit[1-9]$/.test(e.code) ? Number(e.code.slice(5)) : 0;
@@ -185,7 +218,44 @@ export function mountWorkbench({ content }: WorkbenchOptions): Workbench {
       const active = api.activePanel?.id as PanelId | undefined;
       if (active && !pinned(active)) { e.preventDefault(); e.stopPropagation(); close(active); }
     } else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'e') { e.preventDefault(); e.stopPropagation(); open('code'); }
-  }, true);
+  };
+  window.addEventListener('keydown', onKey, true);
+
+  // ---------------------------------------------------------------- pop-out windows (desktop)
+  // A popped-out group lives in its own OS window; the same shortcuts work there, and closing the window docks the group back.
+  api.onDidAddPopoutGroup((g) => { g.window.addEventListener('keydown', onKey, true); refreshMenus(); });
+  api.onDidRemovePopoutGroup(() => { refreshMenus(); });
+  api.onDidOpenPopoutWindowFail(() => toast('Could not open a window', 'The panel stays where it was.'));
+  function popOut(id: PanelId): void {
+    const p = panelOf(id);
+    if (!canPopout || phoneMode || !p) return;
+    if (api.hasMaximizedGroup()) api.exitMaximizedGroup();
+    const box = p.group.element.getBoundingClientRect();
+    const position = { left: Math.round(window.screenX + box.left), top: Math.round(window.screenY + box.top), width: Math.max(360, Math.round(box.width)), height: Math.max(240, Math.round(box.height)) };
+    void api.addPopoutGroup(p, { popoutUrl: POPOUT_URL, position }).then(() => { p.api.setActive(); refreshMenus(); });
+  }
+
+  // ---------------------------------------------------------------- the account copy of the layout
+  // Signed in, the layout is also kept on the account: the newer copy wins, so a second computer opens the way the first was left.
+  function push(): void {
+    const raw = get(LAYOUT_KEY);
+    if (account && !closing && raw && decodeLayout(raw)) account.saveLayout(raw).catch(() => { /* offline: the next save tries again */ });
+  }
+  function schedulePush(): void { if (!account || closing) return; window.clearTimeout(pushTimer); pushTimer = window.setTimeout(push, 1500); }
+  const pull = (): Promise<void> => (pulling ??= (async () => {
+    const api = new FarmApi();
+    try {
+      const remote = decodeLayout((await api.layout()).layout);
+      account = api;
+      const dir = syncDirection(decodeLayout(get(LAYOUT_KEY)), remote);
+      if (dir === 'pull' && remote) {
+        put(LAYOUT_KEY, JSON.stringify({ ...remote, layout: fitPopouts(remote.layout, screen.availWidth, screen.availHeight) }));
+        if (!phoneMode) { restore(); refreshMenus(); }
+      } else if (dir === 'push') push();
+    } catch { /* signed out or offline: the layout stays on this computer */ }
+  })().finally(() => { pulling = null; }));
+  window.addEventListener('tendril:account', (e) => { if ((e as CustomEvent<{ profile: Profile | null }>).detail.profile) void pull(); else account = null; });
+  if (signedInHint()) void pull();
 
   // ---------------------------------------------------------------- phone: farm on top, one panel below, a tab row at the bottom
   const phone = el('div', { id: 'wb-phone', hidden: '' });

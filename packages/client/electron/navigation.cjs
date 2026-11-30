@@ -67,7 +67,53 @@ function hardenContents(contents, entry) {
   contents.on('will-frame-navigate', guard);
   contents.on('will-redirect', guard);
   contents.on('will-attach-webview', (event) => event.preventDefault());
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // The only window the page may open is its own pop-out host (a panel dragged out of the workbench): same origin, fixed path,
+  // sandboxed, no preload bridge, and no navigation or windows of its own.
+  contents.setWindowOpenHandler(({ url }) => (isPopoutURL(url, entry)
+    ? { action: 'allow', overrideBrowserWindowOptions: popoutWindowOptions() }
+    : { action: 'deny' }));
+  contents.on('did-create-window', (child) => {
+    child.setMenuBarVisibility(false);
+    // The window's own first load is the pop-out page; after that it goes nowhere.
+    const lock = (event, destination) => { if (!isPopoutURL(destination ?? event.url, entry)) event.preventDefault(); };
+    child.webContents.on('will-navigate', lock);
+    child.webContents.on('will-frame-navigate', lock);
+    child.webContents.on('will-redirect', lock);
+    child.webContents.on('will-attach-webview', (event) => event.preventDefault());
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  });
+}
+
+const POPOUT_PATH = '/popout.html';
+
+/** The pop-out host page next to the entry document, with no query or fragment. */
+function isPopoutURL(destination, entry) {
+  try {
+    const url = new URL(destination);
+    const base = new URL(entry);
+    // Compare scheme, host and port, not `origin`: Node reports a custom scheme's origin as "null".
+    return url.protocol === base.protocol && url.host === base.host && url.pathname === POPOUT_PATH && !url.search && !url.hash && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function popoutWindowOptions() {
+  return {
+    minWidth: 320,
+    minHeight: 200,
+    backgroundColor: '#18130e',
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      nodeIntegrationInWorker: false,
+      sandbox: true,
+      webSecurity: true,
+      webviewTag: false,
+      allowRunningInsecureContent: false,
+    },
+  };
 }
 
 /**
@@ -108,4 +154,4 @@ function isAllowedSiteURL(destination, siteOrigin) {
   }
 }
 
-module.exports = { entryURL, allowsNavigation, hardenContents, isAllowedExternalURL, isAllowedSiteURL };
+module.exports = { entryURL, allowsNavigation, hardenContents, isPopoutURL, isAllowedExternalURL, isAllowedSiteURL };

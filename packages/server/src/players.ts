@@ -385,3 +385,26 @@ export function statsCardSvg(d: RatingCardData): string {
     + (foot ? `<text x="24" y="${H - 12}" ${font} font-size="11" fill="#7d9484">${esc(foot)}</text>` : '')
     + `</svg>`;
 }
+
+// ---- workbench layout (W4) ----
+
+export const MAX_LAYOUT_CHARS = 16_000;
+const layoutKey = (userId: string) => `layout:${userId}`;
+
+/** GET /me/layout: the player's saved workbench layout (the client's own JSON string), or null. */
+export async function getLayout(db: Db, userId: string): Promise<string | null> {
+  const [row] = await db.query<{ value: string }>('SELECT value FROM arena_meta WHERE key = ?', [layoutKey(userId)]);
+  return row?.value ?? null;
+}
+
+/** PUT /me/layout: stores one small JSON string per player (a version, the layout tree, the open panel ids). The server never interprets the tree. */
+export async function setLayout(db: Db, userId: string, layout: unknown): Promise<string> {
+  if (typeof layout !== 'string' || layout.length > MAX_LAYOUT_CHARS) throw new HttpError(400, 'layout must be a JSON string of at most 16000 characters');
+  let data: unknown;
+  try { data = JSON.parse(layout); } catch { throw new HttpError(400, 'layout is not valid JSON'); }
+  const d = data as Record<string, unknown> | null;
+  if (typeof d !== 'object' || d === null || typeof d.v !== 'number' || typeof d.layout !== 'object' || d.layout === null
+    || !Array.isArray(d.panels) || d.panels.length > 32 || d.panels.some((p) => typeof p !== 'string' || p.length > 32)) throw new HttpError(400, 'layout has the wrong shape');
+  await db.execute('INSERT INTO arena_meta (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [layoutKey(userId), layout]);
+  return layout;
+}

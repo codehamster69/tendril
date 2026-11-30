@@ -1,0 +1,26 @@
+diff --git a/dist/package/main.cjs.js b/dist/package/main.cjs.js
+index 470f38ac75f5a205c643b2323dd84bcc4e872636..d5717cecf02d84f6b16b49ce5307c9e8d7b6eff0 100644
+--- a/dist/package/main.cjs.js
++++ b/dist/package/main.cjs.js
+@@ -14434,7 +14434,7 @@ function assertSameOriginPopoutUrl(url) {
+     catch (_a) {
+         throw new Error(`dockview: invalid popout URL: ${url}`);
+     }
+-    const protocolOk = resolved.protocol === 'http:' || resolved.protocol === 'https:';
++    const protocolOk = resolved.protocol === 'http:' || resolved.protocol === 'https:' || resolved.protocol === 'app:';
+     if (!protocolOk || resolved.origin !== globalThis.location.origin) {
+         throw new Error(`dockview: popout URL must be same-origin http(s); got: ${url}`);
+     }
+diff --git a/dist/package/main.esm.mjs b/dist/package/main.esm.mjs
+index 052a960dfcd1638870406482794fa242901031ff..29891b5c38a7e91491b8996cbb946ce7d7588f50 100644
+--- a/dist/package/main.esm.mjs
++++ b/dist/package/main.esm.mjs
+@@ -14430,7 +14430,7 @@ function assertSameOriginPopoutUrl(url) {
+     catch (_a) {
+         throw new Error(`dockview: invalid popout URL: ${url}`);
+     }
+-    const protocolOk = resolved.protocol === 'http:' || resolved.protocol === 'https:';
++    const protocolOk = resolved.protocol === 'http:' || resolved.protocol === 'https:' || resolved.protocol === 'app:';
+     if (!protocolOk || resolved.origin !== globalThis.location.origin) {
+         throw new Error(`dockview: popout URL must be same-origin http(s); got: ${url}`);
+     }

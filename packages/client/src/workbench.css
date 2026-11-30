@@ -63,7 +63,10 @@
 .dv-active-group .dv-tab.dv-active-tab .wb-tab { color: var(--straw); }
 .wb-tab-close { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; margin-right: -4px; border: 0; background: none; color: var(--chaff); font: 400 16px/1 var(--f-body); letter-spacing: 0; cursor: pointer; }
 .wb-tab-close:hover { color: var(--beet); transform: none; }
-.dv-tab:focus-visible, .wb-tab-close:focus-visible { outline: 2px solid var(--carrot); outline-offset: -2px; }
+.wb-tab-pop { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; margin-left: 2px; border: 0; background: none; color: var(--chaff); font: 400 13px/1 var(--f-body); letter-spacing: 0; cursor: pointer; opacity: 0; transition: opacity .15s ease-out; }
+.wb-tab:hover .wb-tab-pop, .dv-tab.dv-active-tab .wb-tab-pop, .wb-tab-pop:focus-visible { opacity: 1; }
+.wb-tab-pop:hover { color: var(--carrot); transform: none; }
+.dv-tab:focus-visible, .wb-tab-close:focus-visible, .wb-tab-pop:focus-visible { outline: 2px solid var(--carrot); outline-offset: -2px; }
 
 /* Drop preview: a dashed carrot outline, no fill. */
 .dockview-theme-tendril .dv-drop-target-container .dv-drop-target-anchor { background: transparent !important; border: 2px dashed var(--carrot) !important; outline: 0; }

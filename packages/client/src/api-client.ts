@@ -122,6 +122,9 @@ export class FarmApi {
   }
   /** Newest rated contest for the signed-in player; `latest` is null before the first rated close. */
   ratingLatest(): Promise<{ latest: LatestRating | null }> { return this.request('/ratings/me/latest'); }
+  /** The signed-in player's saved workbench layout: the JSON string the client wrote, or null if none. */
+  layout(): Promise<{ layout: string | null }> { return this.request('/me/layout'); }
+  saveLayout(layout: string): Promise<{ layout: string }> { return this.request('/me/layout', 'PUT', { layout }); }
   daily(): Promise<{ date: string; seed: number; ticks: number; rulesVersion: number }> { return this.request('/daily'); }
   submitDaily(body: { date: string; rulesVersion: number; actions: LogEntry[] }): Promise<{ netWorth: number; rank: number; best: number }> {
     return this.request('/daily/submit', 'POST', body);

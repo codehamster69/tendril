@@ -31,7 +31,10 @@
     "onlyBuiltDependencies": [
       "electron",
       "esbuild"
-    ]
+    ],
+    "patchedDependencies": {
+      "dockview-core@7.0.4": "patches/dockview-core@7.0.4.patch"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

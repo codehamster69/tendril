@@ -7,7 +7,7 @@ import { board, challengeInfo, createDuel, entryReplay, entrySource, entrySummar
 import type { AuthorKind, Medal } from './arena.ts';
 import { createFarm, dailyInfo, getFarm, getReplay, isValidDate, leaderboard, reserveAttempt, utcDate, verifyChunk, wakeFarm } from './game.ts';
 import type { Board } from './game.ts';
-import { badgeFor, follow, setPinned, listFollowing, playerPage, ratingBadgeFor, statsCardFor, unfollow } from './players.ts';
+import { badgeFor, follow, setPinned, getLayout, setLayout, listFollowing, playerPage, ratingBadgeFor, statsCardFor, unfollow } from './players.ts';
 import { handleShare } from './share.ts';
 import { handleDailyPages } from './daily-pages.ts';
 import { createGuard, dropReplaysOutsideTop, pruneOncePerDay, rateScale, refreshGuard, prune, syncScale, withCacheHeaders } from './housekeeping.ts';
@@ -410,6 +410,17 @@ function createInnerApp(options: AppOptions): (request: Request) => Promise<Resp
         const seen = url.searchParams.get('seen');
         if (seen !== null && !/^(?:d-\d{4}-\d{2}-\d{2}|s-\d{4}-W\d{2})$/.test(seen)) throw new HttpError(400, 'Invalid seen');
         return json(await latestChange(db, (await requireUser()).userId, seen));
+      }
+      if (route === '/me/layout' && method === 'GET') {
+        rejectQuery(url);
+        return json({ layout: await getLayout(db, (await requireUser()).userId) });
+      }
+      if (route === '/me/layout' && method === 'PUT') {
+        const identity = await requireUser();
+        await reserveAttempt(db, identity.userId, 'follow', now(), undefined, scale);
+        rejectQuery(url);
+        const body = objectWithKeys(await readJson(request), ['layout']);
+        return json({ layout: await setLayout(db, identity.userId, body.layout) });
       }
       if (route === '/me/following' && method === 'GET') {
         rejectQuery(url);

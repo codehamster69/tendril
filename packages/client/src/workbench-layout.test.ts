@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PANEL_IDS, PRESETS, clampSplit, decodeLayout, encodeLayout, firstPanel, isPhone, leaves, sizesOf, stepsOf, type PresetId } from './workbench-layout.ts';
+import { PANEL_IDS, PRESETS, clampSplit, decodeLayout, encodeLayout, firstPanel, fitPopouts, isPhone, leaves, sizesOf, stepsOf, syncDirection, type PresetId } from './workbench-layout.ts';
 
 { // presets
   for (const id of Object.keys(PRESETS) as PresetId[]) {
@@ -34,9 +34,9 @@ import { PANEL_IDS, PRESETS, clampSplit, decodeLayout, encodeLayout, firstPanel,
 }
 
 { // saved layout
-  const ok = encodeLayout({ grid: {} }, ['farm', 'code', 'console']);
+  const ok = encodeLayout({ grid: {} }, ['farm', 'code', 'console'], 42);
   test('round-trips', () => {
-    assert.deepEqual(decodeLayout(ok), { v: 1, layout: { grid: {} }, panels: ['farm', 'code', 'console'] });
+    assert.deepEqual(decodeLayout(ok), { v: 1, layout: { grid: {} }, panels: ['farm', 'code', 'console'], at: 42 });
   });
   test('falls back to null on bad data', () => {
     assert.equal(decodeLayout(null), null);
@@ -64,5 +64,31 @@ import { PANEL_IDS, PRESETS, clampSplit, decodeLayout, encodeLayout, firstPanel,
     assert.equal(clampSplit(0.95), 0.7);
     assert.equal(clampSplit(Number.NaN), 0.4);
     assert.equal(clampSplit(0.5), 0.5);
+  });
+}
+
+{ // account sync and pop-outs
+  const saved = (at: number) => ({ v: 1 as const, layout: {}, panels: ['farm', 'code'] as ('farm' | 'code')[], at });
+  test('the newer layout wins between this device and the account', () => {
+    assert.equal(syncDirection(null, null), 'none');
+    assert.equal(syncDirection(saved(5), null), 'push');
+    assert.equal(syncDirection(null, saved(5)), 'pull');
+    assert.equal(syncDirection(saved(5), saved(9)), 'pull');
+    assert.equal(syncDirection(saved(9), saved(5)), 'push');
+    assert.equal(syncDirection(saved(5), saved(5)), 'none');
+    assert.equal(syncDirection(saved(0), saved(7)), 'pull'); // an old save with no time loses to anything on the account
+  });
+  test('saved layouts keep their time, and old ones read as 0', () => {
+    assert.equal(decodeLayout(encodeLayout({}, ['farm', 'code'], 1234))!.at, 1234);
+    assert.equal(decodeLayout(JSON.stringify({ v: 1, layout: {}, panels: ['farm', 'code'] }))!.at, 0);
+    assert.equal(decodeLayout(JSON.stringify({ v: 1, layout: {}, panels: ['farm', 'code'], at: 'x' }))!.at, 0);
+  });
+  test('pop-out windows are kept on this screen; a layout without pop-outs is untouched', () => {
+    const plain = { grid: {} };
+    assert.equal(fitPopouts(plain, 1280, 800), plain);
+    const out = fitPopouts({ grid: {}, popoutGroups: [{ url: 'u', position: { left: 3000, top: -50, width: 2400, height: 90 } }, { url: 'v', position: 'bad' }, { url: 'w', position: { left: 100, top: 100, width: 600, height: 400 } }] }, 1280, 800) as { popoutGroups: { url: string; position?: Record<string, number> }[] };
+    assert.deepEqual(out.popoutGroups[0]!.position, { width: 1280, height: 200, left: 0, top: 0 });
+    assert.equal(out.popoutGroups[1]!.position, undefined);
+    assert.deepEqual(out.popoutGroups[2]!.position, { width: 600, height: 400, left: 100, top: 100 });
   });
 }

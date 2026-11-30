@@ -8,6 +8,11 @@ overrides:
   dompurify: 3.4.17
   minimatch@>=7 <11.0.1: 11.0.8
 
+patchedDependencies:
+  dockview-core@7.0.4:
+    hash: f181135ecf876fb7073ebd5396334c733e4208b04edbab5c00879a3b7865c444
+    path: patches/dockview-core@7.0.4.patch
+
 importers:
 
   .:
@@ -75,7 +80,7 @@ importers:
         version: 0.187.0
       dockview-core:
         specifier: 7.0.4
-        version: 7.0.4
+        version: 7.0.4(patch_hash=f181135ecf876fb7073ebd5396334c733e4208b04edbab5c00879a3b7865c444)
       electron:
         specifier: ^45.4.1
         version: 45.4.1
@@ -7441,7 +7446,7 @@ snapshots:
       - electron-builder-squirrel-windows
       - supports-color
 
-  dockview-core@7.0.4: {}
+  dockview-core@7.0.4(patch_hash=f181135ecf876fb7073ebd5396334c733e4208b04edbab5c00879a3b7865c444): {}
 
   dom-serializer@2.0.0:
     dependencies:
