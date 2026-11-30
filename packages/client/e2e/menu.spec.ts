@@ -8,7 +8,7 @@ test('Esc opens and closes the menu, and every mode is two clicks away', async (
   await page.keyboard.press('Escape');
   await expect(menu).toBeVisible();
   for (const id of ['continue', 'daily', 'live', 'sandbox', 'campaign', 'duels', 'catalogue', 'reference', 'settings']) await expect(menu.locator(`[data-entry="${id}"]`)).toBeVisible();
-  await expect(menu.locator('.menu-entry:visible:not([data-entry="market"])')).toHaveCount(9); // Market shows only while a market is open (X1 postpones it)
+  await expect(menu.locator('.menu-entry:visible')).toHaveCount(9);
   for (const id of ['season', 'profile', 'progression', 'arena', 'debugger', 'account', 'shortcuts']) await expect(menu.locator(`[data-entry="${id}"]`)).toHaveCount(0);
   await expect(menu.locator('.try-it')).toHaveCount(0);
   await expect(menu.locator('#btn-account')).toBeVisible(); // Sign in stays as a link

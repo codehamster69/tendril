@@ -49,7 +49,7 @@ import { PANEL_IDS, PRESETS, clampSplit, decodeLayout, encodeLayout, firstPanel,
     assert.equal(decodeLayout(JSON.stringify({ v: 1, layout: null, panels: ['farm', 'code'] })), null);
   });
   test('knows every panel the menu can reopen', () => {
-    assert.equal(PANEL_IDS.length, 11);
+    assert.equal(PANEL_IDS.length, 10); // the market panel is parked while the market is postponed
   });
 }
 

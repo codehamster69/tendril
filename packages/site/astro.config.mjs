@@ -18,7 +18,7 @@ export default defineConfig({
     '/docs/daily': '/docs/competing/#daily',
     '/docs/leaderboard': '/docs/competing/#leaderboard',
     '/docs/rating': '/docs/competing/#rating',
-    '/docs/market': '/docs/competing/#market',
+    '/docs/market': '/docs/competing/',
     '/docs/badge': '/docs/competing/#badge',
     '/docs/models': '/docs/competing/#models',
     '/bench': '/leaderboard/?author=model',

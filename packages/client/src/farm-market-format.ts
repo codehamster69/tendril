@@ -67,7 +67,7 @@ export function buildCard(m: MarketData | null, opensInDays = 0): CardModel {
   if (opensInDays > 0) {
     // describeMarket owns the wording ("Market opens tomorrow" / "in N days"); date is only used to pick the branch.
     const v = describeMarket(daysBefore(MARKET_EPOCH, opensInDays), null);
-    return { kind: 'soon', title: 'Shared market', note: v?.text ?? `Market opens in ${opensInDays} days`, rows: [], best: null };
+    return { kind: 'soon', title: 'Shared market', note: v?.text ?? (opensInDays === 1 ? 'Market opens tomorrow' : `Market opens in ${opensInDays} days`), rows: [], best: null };
   }
   const v = m ? describeMarket(MARKET_EPOCH, m) : null;
   if (!m || !v || v.kind !== 'open') return { kind: 'base', title: 'Base prices', note: 'No shared market today: every crop sells at its base price.', rows: [], best: null };

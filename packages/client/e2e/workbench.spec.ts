@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 test('the default layout is Farm first, and the canvas fills its panel', async ({ page }) => {
   await page.goto('/?mode=sandbox');
   await ready(page);
-  expect(await groups(page)).toEqual(['Farm', 'Console+Debugger', 'Code+Settings', 'Orders+Reference+Bots+Inspector+Market+Map']);
+  expect(await groups(page)).toEqual(['Farm', 'Console+Debugger', 'Code+Settings', 'Orders+Reference+Bots+Inspector+Map']);
   // Farm and Code cannot be closed; everything else has a close button.
   await expect(page.locator('.wb-tab[data-panel="farm"] .wb-tab-close')).toHaveCount(0);
   await expect(page.locator('.wb-tab[data-panel="code"] .wb-tab-close')).toHaveCount(0);
@@ -45,7 +45,7 @@ test('dragging a tab to a panel edge splits it, the farm canvas follows, and a r
   const preview = await page.evaluate(() => { const a = document.querySelector('.dv-drop-target-anchor, .dv-drop-target-selection'); if (!a) return null; const c = getComputedStyle(a); return { style: c.borderTopStyle, fill: c.backgroundColor }; });
   expect(preview).toEqual({ style: 'dashed', fill: 'rgba(0, 0, 0, 0)' });
   await page.mouse.up();
-  await expect.poll(() => groups(page)).toEqual(['Farm', 'Console', 'Debugger', 'Code+Settings', 'Orders+Reference+Bots+Inspector+Market+Map']);
+  await expect.poll(() => groups(page)).toEqual(['Farm', 'Console', 'Debugger', 'Code+Settings', 'Orders+Reference+Bots+Inspector+Map']);
   await expect.poll(async () => (await box(page, '#farm-canvas')).width).toBeLessThan(before.width - 100);
   await expect.poll(async () => Math.abs((await box(page, '#farm-canvas')).width - (await box(page, '.wb-body[data-panel="farm"]')).width)).toBeLessThan(3);
 
@@ -53,7 +53,7 @@ test('dragging a tab to a panel edge splits it, the farm canvas follows, and a r
   await expect.poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}').v, KEY)).toBe(1);
   await page.reload();
   await ready(page);
-  expect(await groups(page)).toEqual(['Farm', 'Console', 'Debugger', 'Code+Settings', 'Orders+Reference+Bots+Inspector+Market+Map']);
+  expect(await groups(page)).toEqual(['Farm', 'Console', 'Debugger', 'Code+Settings', 'Orders+Reference+Bots+Inspector+Map']);
 });
 
 test('dragging a tab to the middle of a panel stacks it as a tab', async ({ page }) => {
@@ -62,7 +62,7 @@ test('dragging a tab to the middle of a panel stacks it as a tab', async ({ page
   const code = await box(page, '.wb-body[data-panel="code"]');
   await dragTab(page, 'console', { x: code.x + code.width / 2, y: code.y + code.height / 2 });
   await page.mouse.up();
-  await expect.poll(() => groups(page)).toEqual(['Farm', 'Debugger', 'Code+Settings+Console', 'Orders+Reference+Bots+Inspector+Market+Map']);
+  await expect.poll(() => groups(page)).toEqual(['Farm', 'Debugger', 'Code+Settings+Console', 'Orders+Reference+Bots+Inspector+Map']);
 });
 
 test('presets, reset, and bad saved data', async ({ page }) => {
@@ -79,13 +79,13 @@ test('presets, reset, and bad saved data', async ({ page }) => {
   await expect.poll(() => groups(page)).toEqual(['Reference+Orders', 'Farm', 'Code', 'Console+Debugger']);
   await page.click('#btn-layout');
   await page.click('#menu-layout >> text=Reset layout');
-  await expect.poll(() => groups(page)).toEqual(['Farm', 'Console+Debugger', 'Code+Settings', 'Orders+Reference+Bots+Inspector+Market+Map']);
+  await expect.poll(() => groups(page)).toEqual(['Farm', 'Console+Debugger', 'Code+Settings', 'Orders+Reference+Bots+Inspector+Map']);
   // Garbage in storage falls back to the default instead of breaking the screen.
   for (const bad of ['{nope', JSON.stringify({ v: 9, layout: {}, panels: ['farm', 'code'] }), JSON.stringify({ v: 1, layout: { grid: 'x' }, panels: ['farm', 'code'] })]) {
     await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [KEY, bad]);
     await page.reload();
     await ready(page);
-    expect(await groups(page)).toEqual(['Farm', 'Console+Debugger', 'Code+Settings', 'Orders+Reference+Bots+Inspector+Market+Map']);
+    expect(await groups(page)).toEqual(['Farm', 'Console+Debugger', 'Code+Settings', 'Orders+Reference+Bots+Inspector+Map']);
     await expect(page.locator('#farm-canvas')).toBeVisible();
   }
 });
@@ -96,7 +96,7 @@ test('Panels reopens closed panels; Ctrl+1..9 focus; Ctrl+W closes; double-click
   await page.locator('.wb-tab[data-panel="bots"] .wb-tab-close').click();
   await expect(page.locator('.wb-tab[data-panel="bots"]')).toHaveCount(0);
   await page.click('#btn-panels');
-  await expect(page.locator('#menu-panels [role="menuitemcheckbox"]')).toHaveCount(11);
+  await expect(page.locator('#menu-panels [role="menuitemcheckbox"]')).toHaveCount(10);
   await expect(page.locator('#menu-panels [role="menuitemcheckbox"][aria-checked="false"]')).toHaveCount(1);
   await page.click('#menu-panels >> text=Bots');
   await expect(page.locator('.wb-tab[data-panel="bots"]')).toHaveCount(1);
@@ -120,10 +120,10 @@ test('Panels reopens closed panels; Ctrl+1..9 focus; Ctrl+W closes; double-click
   await expect.poll(async () => Math.abs((await box(page, '.wb-body[data-panel="code"]')).width - code.width)).toBeLessThan(3);
 });
 
-test('every feature stays reachable: orders, bots, inspector, map, market, settings, reference', async ({ page }) => {
+test('every feature stays reachable: orders, bots, inspector, map, settings, reference', async ({ page }) => {
   await page.goto('/?mode=sandbox');
   await ready(page);
-  for (const [id, probe] of [['orders', '#deck-goals .achievement'], ['bots', '#bots-panel'], ['inspector', '#inspector-panel'], ['map', '#farm-minimap-canvas'], ['market', '.wb-market'], ['reference', '#api-reference .api-entry'], ['settings', '#settings-panel']] as const) {
+  for (const [id, probe] of [['orders', '#deck-goals .achievement'], ['bots', '#bots-panel'], ['inspector', '#inspector-panel'], ['map', '#farm-minimap-canvas'], ['reference', '#api-reference .api-entry'], ['settings', '#settings-panel']] as const) {
     await page.locator(`.wb-tab[data-panel="${id}"]`).click();
     await expect(page.locator(probe).first(), id).toBeVisible();
   }
@@ -141,7 +141,7 @@ test('a hidden farm tab stops drawing; showing it again resumes', async ({ page 
   const code = await box(page, '.wb-body[data-panel="code"]');
   await dragTab(page, 'farm', { x: code.x + code.width / 2, y: code.y + code.height / 2 });
   await page.mouse.up();
-  await expect.poll(() => groups(page)).toEqual(['Console+Debugger', 'Code+Settings+Farm', 'Orders+Reference+Bots+Inspector+Market+Map']);
+  await expect.poll(() => groups(page)).toEqual(['Console+Debugger', 'Code+Settings+Farm', 'Orders+Reference+Bots+Inspector+Map']);
   await page.locator('.wb-tab[data-panel="code"]').click(); // Code in front: the farm tab is hidden
   await expect.poll(() => page.evaluate(() => (window as unknown as { seen: boolean[] }).seen.at(-1))).toBe(false);
   await page.locator('.wb-tab[data-panel="farm"]').click();

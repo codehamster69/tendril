@@ -77,8 +77,6 @@ export function mountMenu(ctx: MenuContext): MenuApi {
   const tool = (id: string, label: string, hint: string, run: () => void): HTMLButtonElement => { const b = action(id, label, hint, run); toolsGrid.append(b); return b; };
   tool('catalogue', 'Seed catalogue', 'Research crops, buildings, tools', () => window.dispatchEvent(new CustomEvent('tendril:open-catalogue')));
   tool('reference', 'Reference', 'Every Sprout command', () => ctx.openPanel('reference'));
-  // X1 hides this tile while the market is postponed.
-  tool('market', 'Market', 'Shared market prices', () => ctx.openPanel('market'));
   const keysList = el('dl', { class: 'set-keys' });
   for (const [k, what] of KEYS) keysList.append(el('dt', {}, el('kbd', { text: k })), el('dd', { text: what }));
   // Panels move existing nodes in and out, so the list needs a home to return to.
