@@ -11,7 +11,7 @@ import type { GameLoop } from './game-loop';
 import type { FarmView, LightPreset } from './farm-view';
 import { startSignIn } from './account';
 import { anotherFarm, localResult, submitRun } from './arena';
-import { finalView, scoreParts } from './goal-view';
+import { finalView, parText, scoreParts, scoreText } from './goal-view';
 import type { GoalProgress } from './goal-progress';
 import { createDuelPanel } from './duel';
 import { rateLine } from './rating';
@@ -172,6 +172,7 @@ export function mountResultScreen({ loop, api, challenge: c, view }: ResultDeps)
     const unit = el('small', { text: ` ${scoreParts(kind ?? 'wealth', 0).unit}` });
     const coinsLine = el('p', { class: 'rs-coins' }, coinsNum, unit);
     const finalBox = el('div', { class: 'rs-final', 'aria-live': 'polite' });
+    const targetLine = el('p', { class: 'rs-target' });
     const medalList = el('ol', { class: 'rs-medals', 'aria-label': 'Medals' });
     const rankLine = el('p', { class: 'rs-rank', 'aria-live': 'polite' });
     const machineLine = el('p', { class: 'rs-machine', 'aria-live': 'polite' });
@@ -210,6 +211,8 @@ export function mountResultScreen({ loop, api, challenge: c, view }: ResultDeps)
         li.querySelector('.rs-medal-rank')!.textContent = m.rank ?? '';
         li.setAttribute('aria-label', `${m.name} medal: ${m.state === 'earned' ? 'earned' : m.state === 'missed' ? 'not earned' : m.state}. ${m.line}${m.rank ? `. Rank ${m.rank}` : ''}`);
       });
+      targetLine.hidden = !(kind && c.par !== null && local.goal);
+      if (!targetLine.hidden) targetLine.textContent = `Target to beat: ${parText(local.goal!, c.par)}. You scored ${scoreText(kind!, shown)}.`;
       rankLine.textContent = s?.percentile != null ? `Rank ${rankText(s.ranks.wealth, s.total) ?? '—'} · top ${topShare(s.percentile)}%` : submitting ? 'Waiting for the server…' : '';
       const rv = practice ? null : getRival();
       const vs = rv?.kind === 'rival' ? resultLine(rv.rival, { score: shown, finalScore: s && s.finalScore != null && s.provisional !== true ? s.finalScore : null }, c.hiddenFarms ?? 0) : null;
@@ -238,7 +241,11 @@ export function mountResultScreen({ loop, api, challenge: c, view }: ResultDeps)
     repaint = paint;
 
     card = el('section', { class: 'hk-card rs-card', 'data-missed': String(missed), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rs-title' },
+<<<<<<< Updated upstream
       title, coinsLine, finalBox, ...(editedEl ? [editedEl] : []), ...(hint ? [hint] : []), medalList, rankLine, machineLine, bestEl, ratingLine, buttons, signInBtn, noteEl, duelBox);
+=======
+      title, coinsLine, targetLine, finalBox, ...(hint ? [hint] : []), medalList, rankLine, bestEl, ratingLine, buttons, signInBtn, noteEl, duelBox);
+>>>>>>> Stashed changes
     card.addEventListener('keydown', (e) => { if (e.key === 'Tab') trapTab(e, card!); });
     layer.append(card);
     layer.dataset.phase = 'card';
