@@ -19,7 +19,9 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 const at = (date: string, hour = 12): number => Date.parse(`${date}T${String(hour).padStart(2, '0')}:00:00Z`);
 /** A short legal harvest that sells 4 carrots on any seed. */
 const SELLS_CARROTS: LogEntry[] = [[0, 0, 0, 1], [2, 0, 1], [5, 0, 2, 1], [7, 0, 3], [9, 0, 3], [300, 0, 4], [303, 0, 0, 3], [305, 0, 5], [306, 0, 8, 1, 4]];
-const BEFORE = '2026-12-07', EPOCH = '2026-12-08', AFTER = '2026-12-09';
+// The market is postponed (MARKET_EPOCH 2099-01-01); the mechanics are tested around whatever the epoch is.
+const dayShift = (d: string, n: number): string => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const EPOCH = MARKET_EPOCH, BEFORE = dayShift(EPOCH, -1), AFTER = dayShift(EPOCH, 1);
 
 let db: Db;
 let app: (request: Request) => Promise<Response>;
@@ -254,7 +256,7 @@ describe('desktop 0.1.x and old clients', () => {
 });
 
 describe('rules v5: silos from SILO_EPOCH (SIM_SPEC 5.5)', () => {
-  it('dailies from the epoch are v5 with a market, seasons starting from it are v5 without one, and their entries replay with silos on', async () => {
+  it('dailies from the epoch are v5 (a market only from MARKET_EPOCH), seasons starting from it are v5 without one, and their entries replay with silos on', async () => {
     time = at('2026-11-17');
     expect((await call('/challenges/week')).json).toMatchObject({ kind: 'season', rulesVersion: 3, market: null }); // started Monday 16 Nov
     time = at('2026-12-21');
@@ -262,8 +264,8 @@ describe('rules v5: silos from SILO_EPOCH (SIM_SPEC 5.5)', () => {
     expect(season).toMatchObject({ kind: 'season', rulesVersion: 5, market: null });
     const daily = (await call(`/challenges/${dayId('2026-12-21')}`)).json;
     expect(daily.rulesVersion).toBe(5);
-    expect(daily.market).not.toBeNull();
-    expect(seen.filter((r) => r.rulesVersion === 5).map((r) => [r.kind, !!r.market])).toEqual(expect.arrayContaining([['daily', true], ['season', false]]));
+    expect(daily.market).toBeNull(); // the market is postponed
+    expect(seen.filter((r) => r.rulesVersion === 5).map((r) => [r.kind, !!r.market])).toEqual(expect.arrayContaining([['daily', false], ['season', false]]));
     // Silo research is refused for lack of coins (result 0), not as an illegal action: the entry is accepted on both.
     const log: LogEntry[] = [[0, -1, 15, 9], [0, -1, 16, 1, 0], [0, 0, 11, 3]];
     expect((await enter(dayId('2026-12-21'), log, 'v5 daily', 5)).status).toBe(200);

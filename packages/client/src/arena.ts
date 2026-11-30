@@ -1,6 +1,6 @@
 // Challenge play: daily (`?mode=daily`) and any challenge (`?mode=challenge&id=`). The sim mode is always 'daily'.
 import { setupOf, challengeScenario, worldSeedOf } from './challenge-setup';
-import { briefActive, challengeSetup, createWorld, marketFits, dailyNumber, dailySeed, DAILY_PAR, daysUntilMarket, describeModifiers, describeMarket, replayWithGoal, BASE_RULES_VERSION, SETUP_BRIEF, SETUP_VERSION, SUPPORTED_RULES_VERSIONS } from '@tendril/sim/src/index.ts';
+import { briefActive, challengeSetup, createWorld, marketFits, dailyNumber, dailySeed, DAILY_PAR, daysUntilMarket, MARKET_SCHEDULED, describeModifiers, describeMarket, replayWithGoal, BASE_RULES_VERSION, SETUP_BRIEF, SETUP_VERSION, SUPPORTED_RULES_VERSIONS } from '@tendril/sim/src/index.ts';
 import type { Goal, LogEntry, Snapshot } from '@tendril/sim/src/index.ts';
 import { ApiError } from './api-client';
 import type { ChallengeInfo, EntryResult, FarmApi } from './api-client';
@@ -84,7 +84,7 @@ export { challengeScenario, setupOf };
 /** Days until the shared market opens for a daily dated before the market epoch (0 otherwise): feeds the farm's market card. */
 export function marketOpensIn(c: ChallengeInfo): number {
   if (c.kind !== 'daily' || !/^d-\d{4}-\d{2}-\d{2}$/.test(c.id)) return 0;
-  return c.market ? 0 : daysUntilMarket(c.id.slice(2));
+  return c.market || !MARKET_SCHEDULED ? 0 : daysUntilMarket(c.id.slice(2));
 }
 
 /** The market block: "Market opens in N days" before the epoch, the day's prices and yesterday's shares from then on. */

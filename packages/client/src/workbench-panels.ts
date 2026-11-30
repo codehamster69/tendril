@@ -90,10 +90,6 @@ export function panelContent(insertCode: (code: string) => void): (id: PanelId) 
       case 'reference': return el('div', { class: 'wb-reference' }, buildReference(insertCode));
       case 'bots': return botsPanel();
       case 'inspector': return inspectorPanel();
-      case 'market': {
-        const m = document.querySelector<HTMLElement>('.farm-market');
-        return el('div', { class: 'wb-market' }, ...(m ? [m] : []), empty('The shared market opens on market days. Nothing to show today.'));
-      }
       case 'map': {
         const m = byId('farm-minimap');
         return el('div', { class: 'wb-map' }, ...(m ? [m] : [empty('The map appears with your farm.')]));

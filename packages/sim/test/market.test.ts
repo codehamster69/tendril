@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MARKET, MARKET_EPOCH, describeMarket, applyAction, baseMarket, blendedTarget, challengeSetup, createWorld, dailyNumber, dailyRulesVersion, dailySeed,
+  MARKET, MARKET_EPOCH, MARKET_SCHEDULED, describeMarket, applyAction, baseMarket, blendedTarget, challengeSetup, createWorld, dailyNumber, dailyRulesVersion, dailySeed,
   daysUntilMarket, deserialize, tickWorld, hashWorld, isMarketTable, marketActive, marketPrices, netWorth, nextMarket, nextMultipliers, observedShares,
   price, rawTarget, replayChunk, replayStats, replayWithPar, serialize, ITEMS, OP, RULES_VERSION, BASE_RULES_VERSION, SUPPORTED_RULES_VERSIONS,
 } from '../src/index.ts';
@@ -296,15 +296,17 @@ describe('goldens (new, v4)', () => {
 
 describe('MARKET_EPOCH and challengeSetup', () => {
   it('dailies before the silo epoch are v3, from it on v5; the market opens by date on v5', () => {
-    expect(MARKET_EPOCH).toBe('2026-12-08');
+    expect(MARKET_EPOCH).toBe('2099-01-01'); // postponed (was 2026-12-08)
+    expect(MARKET_SCHEDULED).toBe(false);
     expect(dailyRulesVersion('2026-11-16')).toBe(3);
     expect(dailyRulesVersion('2026-12-07')).toBe(5); // SILO_EPOCH 2026-11-17 came first: v5, no table yet
     expect(dailyRulesVersion('2026-12-08')).toBe(5);
     expect(dailyRulesVersion('2027-02-01')).toBe(5);
     expect(marketActive('2026-12-01')).toBe(false);
-    expect(daysUntilMarket('2026-12-01')).toBe(7);
-    expect(daysUntilMarket('2026-12-08')).toBe(0);
-    expect(daysUntilMarket('2026-12-20')).toBe(0);
+    expect(marketActive('2026-12-08')).toBe(false);
+    expect(marketActive('2099-01-01')).toBe(true);
+    expect(daysUntilMarket('2098-12-31')).toBe(1);
+    expect(daysUntilMarket('2099-01-05')).toBe(0);
     expect(() => marketActive('2026-02-31')).toThrow();
     expect(dailyNumber('2026-12-08')).toBe(8);
   });
@@ -338,9 +340,12 @@ describe('MARKET_EPOCH and challengeSetup', () => {
 });
 
 describe('describeMarket (what the game and site show)', () => {
-  it('counts down before the epoch and never shows prices', () => {
-    expect(describeMarket('2026-12-01', null)).toEqual({ kind: 'soon', days: 7, text: 'Market opens in 7 days' });
-    expect(describeMarket('2026-12-07', null)).toMatchObject({ days: 1, text: 'Market opens tomorrow' });
+  it('shows nothing while the market is postponed, and counts down once it is scheduled', () => {
+    expect(describeMarket('2026-12-01', null)).toBeNull();
+    if (MARKET_SCHEDULED) {
+      expect(describeMarket('2098-12-25', null)).toEqual({ kind: 'soon', days: 7, text: 'Market opens in 7 days' });
+      expect(describeMarket('2098-12-31', null)).toMatchObject({ days: 1, text: 'Market opens tomorrow' });
+    }
   });
   it('lists seven items with price, change and share from the epoch on', () => {
     const m = [0, 1500, 1000, 500, 2000, 1000, 1000, 1000];
