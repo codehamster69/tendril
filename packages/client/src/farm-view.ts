@@ -64,6 +64,10 @@ export class FarmView {
   private selectedTile: { x: number; y: number } | null = null;
   private selectedBot: number | null = null;
   private followId: number | null = null;
+  /** Teal outlines the trace draws on tiles a source line touched (see trace-ui.ts). A pool of rings sharing one geometry and material. */
+  private outline = new THREE.Group();
+  private outlineGeo = new THREE.RingGeometry(0.4 * Math.SQRT2, 0.5 * Math.SQRT2, 4).rotateZ(Math.PI / 4).rotateX(-Math.PI / 2);
+  private outlineMat = new THREE.MeshBasicMaterial({ color: 0x5fd4bd, depthWrite: false, transparent: true, opacity: 0.95 });
   private tileRing = new THREE.Mesh(new THREE.RingGeometry(0.47 * Math.SQRT2, 0.51 * Math.SQRT2, 4).rotateZ(Math.PI / 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffedb4, depthWrite: false }));
   private weather: Snapshot['weather'] | null = null;
   private islandKey = '';
@@ -113,7 +117,7 @@ export class FarmView {
     this.drones = new FarmDrones(this.scene, () => this.loader.models.get('bot_tender') ?? null, this.fx);
     this.drones.trails = !this.lite;
     this.carried = new FarmCarried(this.scene, (name) => this.loader.models.get(name) ?? this.fallback(name));
-    this.scene.add(this.tileRing);
+    this.scene.add(this.tileRing, this.outline);
     this.tileRing.visible = false;
     this.camera.position.set(10, 14, 16);
     this.rig = new FarmCamera(this.camera, canvas, this.tap);
@@ -461,6 +465,16 @@ export class FarmView {
     return best;
   }
 
+  /** Outline these tiles (at most 150) in teal; an empty list clears them. */
+  setOutline(tiles: readonly { x: number; y: number }[]): void {
+    if (this.disposed) return;
+    const list = tiles.filter((t) => this.world.tileAt(t.x, t.y)).slice(0, 150);
+    while (this.outline.children.length < list.length) this.outline.add(new THREE.Mesh(this.outlineGeo, this.outlineMat));
+    this.outline.children.forEach((m, i) => { const t = list[i]; m.visible = !!t; if (t) m.position.set(t.x, 0.05, t.y); });
+    this.canvas.dataset.outlined = String(list.length);
+    this.requestRender();
+  }
+
   private updateSelection(): void {
     const tile = this.selectedTile;
     this.tileRing.visible = !!tile && !!this.world.tileAt(tile.x, tile.y);
@@ -658,6 +672,8 @@ export class FarmView {
     this.fallbacks.clear();
     this.tileRing.geometry.dispose();
     (this.tileRing.material as THREE.Material).dispose();
+    this.outlineGeo.dispose();
+    this.outlineMat.dispose();
     this.scene.clear();
     this.renderer.renderLists.dispose();
     this.renderer.dispose();

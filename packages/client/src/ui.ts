@@ -1,3 +1,5 @@
+import { COST, OP } from '@tendril/sim/src/index.ts';
+import { trace } from './trace';
 import type { BotDebug, Diagnostic, ScriptError } from '@tendril/lang/src/index.ts';
 import type { Editor } from './editor';
 import type { GameLoop, LoopStatus } from './game-loop';
@@ -50,7 +52,9 @@ export function mountControls({ loop, editor }: { loop: GameLoop; editor: Editor
     const now = performance.now();
     if (now - lastTickFeed < 1000 && !pausedNow) return;
     lastTickFeed = now;
-    editor.showRunLog(loop.logChunks().flatMap((c) => c.actions), heat);
+    // Exact per-line ticks from the trace when it has them; otherwise the estimate from the log and the heat.
+    if (trace.size) editor.showLineTicks(trace.ticksByLine((e) => (e.op === OP.wait ? e.a ?? 0 : COST[e.op] ?? 0)));
+    else editor.showRunLog(loop.logChunks().flatMap((c) => c.actions), heat);
   });
 
   const hud = { tick: byId('hud-tick'), coins: byId('hud-coins'), net: byId('hud-networth'), weather: byId('hud-weather') };

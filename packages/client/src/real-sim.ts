@@ -4,6 +4,7 @@ import { deserialize, endlessSiloTick, hashWorld, replayChunk, withEndlessSilos 
 import type { LogEntry } from '@tendril/sim/src/index.ts';
 import type { ChunkResponse, FarmResponse } from './api-client';
 import { targetTick, type Meta, type Mode } from './clock';
+import { trace } from './trace';
 import { planSubmission, trimLocalLog, validateFarm, type Accepted, type LogChunk, type Submission } from './chunks';
 import type { GoalProgress } from './goal-progress';
 import type { AwayFacts } from './away-facts';
@@ -427,6 +428,7 @@ export class RealSim implements SimSource {
     if (reset) { this.pendingLog = []; this.held = null; }
     this.meta = meta;
     this.source = source;
+    if (m.type === 'init' || m.type === 'reset' || m.type === 'setSource') trace.reset(source);
     // A delta that does not follow the last update (or another format version) is answered with a full view.
     let view = state.view;
     if (!this.view.apply(view)) {
@@ -450,6 +452,7 @@ export class RealSim implements SimSource {
     const log = this.held ? this.held.log : [];
     for (const entry of state.log) log.push(entry);
     this.facts?.record(state.log);
+    trace.record(state.log, state.tags);
     const from = this.held?.from ?? { tick: state.fromTick, hash: state.fromHash || this.durableHash || '' };
     if (light || log.some((entry) => entry[0] >= state.view.tick)) {
       this.hashStale ||= light;
