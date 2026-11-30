@@ -54,3 +54,12 @@ test('explanations name the line and the lines around it', () => {
   assert.match(text, /Line 5 `plant carrot`/);
   assert.match(text, /line 4 `if scan\(\)\.empty`/);
 });
+
+test('an idle bot says why and names its line', async () => {
+  const { idleReason } = await import('./trace.ts');
+  const store = new TraceStore();
+  assert.equal(idleReason(0, 'ready', store), 'idle · no action yet');
+  store.record([[5, 0, OP.harvest]], [4, 1, 0]);
+  assert.equal(idleReason(0, 'ready', store), 'idle · after harvested (line 4)');
+  assert.equal(idleReason(0, 'done', store), 'idle · its program ended');
+});

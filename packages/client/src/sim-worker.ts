@@ -116,10 +116,15 @@ async function handle(m: ToWorker): Promise<void> {
   const events = lean ? eventsOf([], errors) : eventsOf(log, errors);
   const { update, transfer } = encoder.encode(world, events);
   const output = run ? run.output.splice(0) : [];
+  // Labels and lines the program drew for debugging (`mark`, `draw_path`): the viewer clears them once drawn.
+  const marks = run ? run.marks.splice(0) : [];
+  const paths = run ? run.paths.splice(0) : [];
   post({
     type: 'state', id: m.id, fromTick, fromHash, hash: light ? '' : hashWorld(world),
     view: update,
     output: lean ? [] : output,
+    marks: lean ? [] : marks,
+    paths: lean ? [] : paths,
     errors,
     diagnostics,
     log,

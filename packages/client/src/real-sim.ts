@@ -453,6 +453,7 @@ export class RealSim implements SimSource {
     for (const entry of state.log) log.push(entry);
     this.facts?.record(state.log);
     trace.record(state.log, state.tags);
+    if ((state.marks.length || state.paths.length) && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('tendril:marks', { detail: { marks: state.marks, paths: state.paths } }));
     const from = this.held?.from ?? { tick: state.fromTick, hash: state.fromHash || this.durableHash || '' };
     if (light || log.some((entry) => entry[0] >= state.view.tick)) {
       this.hashStale ||= light;

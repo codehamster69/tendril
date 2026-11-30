@@ -18,6 +18,7 @@ import { isFirstRun, mountFirstRun } from './firstrun';
 import { mountPackets } from './packets';
 import { mountFullProgram } from './full-program';
 import { mountTrace } from './trace-ui';
+import { mountMarksLayer } from './marks-layer';
 import { mountProgression, selectedLesson } from './progression';
 import { mountCatalogue } from './catalogue-view';
 import { mountRating } from './rating';
@@ -100,6 +101,7 @@ if (firstRun) mountFirstRun({ editor });
 if (!stress) mountPackets({ editor, api, mode });
 mountFullProgram({ editor });
 mountTrace({ view, editor });
+mountMarksLayer({ view });
 if (challenge) mountRival({ api, challenge }); // before the HUD, the result screen and the start card, which read it
 if (challenge) mountArena({ loop, api, challenge });
 if (challenge) mountResultScreen({ loop, api, challenge, view });

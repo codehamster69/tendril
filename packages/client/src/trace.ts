@@ -92,3 +92,12 @@ export function explain(source: string, e: TraceEvent): string {
   const because = parents.length ? `, inside ${parents.slice(0, 2).join(' and ')}` : '';
   return `Bot ${e.bot} ${what} at tick ${e.tick}. Line ${e.line} \`${text}\` asked for it${because}.`;
 }
+
+/** Why a bot that is not working is idle, naming the line it last acted on. `status` is the debugger's word for the bot. */
+export function idleReason(bot: number, status: string | undefined, store: TraceStore = trace): string {
+  if (status === 'done') return 'idle · its program ended';
+  if (status === 'error') return 'idle · stopped by an error';
+  if (status === 'paused') return 'idle · paused at a breakpoint';
+  const last = store.lastFor(bot);
+  return last ? `idle · after ${verbOf(last.op)} (line ${last.line})` : 'idle · no action yet';
+}

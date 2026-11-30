@@ -21,3 +21,12 @@
 .hk-chip.wf-pulse b { animation: wf-pulse .3s ease-out; }
 @keyframes wf-pulse { 0% { color: var(--carrot); } }
 html[data-motion="reduced"] .hk-chip.wf-pulse b { animation: none; }
+/* Debug drawings from `mark` and `draw_path` (marks-layer.ts). */
+.ml-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.ml-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ml-line { fill: none; stroke-width: 2.5; stroke-dasharray: 6 4; stroke-linecap: round; opacity: .9; }
+.ml-label {
+  position: absolute; left: 0; top: 0; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 1px 6px; border: 1px solid var(--ml-bot, var(--carrot)); background: var(--soil); color: var(--straw); font: 600 .78rem/1.3 var(--f-code);
+}
+.ml-label[hidden] { display: none; }
