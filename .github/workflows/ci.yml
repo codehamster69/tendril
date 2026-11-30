@@ -64,14 +64,14 @@ jobs:
           retention-days: 1
 
   e2e:
-    name: Playwright shard ${{ matrix.shard }}/12
+    name: Playwright shard ${{ matrix.shard }}/4
     needs: [e2e-build]
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4]
     env:
       CI: 'true'
     steps:
@@ -98,7 +98,7 @@ jobs:
         run: pnpm --filter @tendril/client exec playwright install-deps chromium
       # Each shard gets its own 2-core runner and still runs one worker, so timing specs stay fair.
       # No retries: a pass that needs a second try is a fail (brain/DECISIONS.md D-002).
-      - run: pnpm test:e2e --shard=${{ matrix.shard }}/12
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/4
         env:
           PW_PREBUILT: '1'
 
