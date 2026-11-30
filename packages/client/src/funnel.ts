@@ -21,5 +21,6 @@ export function track(event: 'play_open' | 'run_code'): void {
 /** Vercel Web Analytics on the web build only (the desktop app and dev builds send nothing). */
 export function startAnalytics(): void {
   if (location.protocol === 'app:' || !import.meta.env.PROD) return;
+  if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return; // the preview server used by E2E has no /_vercel/insights script
   void import('@vercel/analytics').then((m) => m.inject()).catch(() => {});
 }
