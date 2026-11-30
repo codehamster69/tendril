@@ -23,14 +23,10 @@ export const DOCS_NAV: NavGroup[] = [
   {
     title: 'Competing',
     items: [
-      { href: '/docs/leaderboard/', title: 'Leaderboard and fair play' },
-      { href: '/docs/daily/', title: 'Daily challenge' },
-      { href: '/docs/rating/', title: 'How rating works' },
+      { href: '/docs/competing/', title: 'Daily, boards, rating and models' },
       { href: '/docs/rules/', title: 'Rules and moderation' },
       { href: '/docs/cli/', title: 'Play from the terminal' },
-      { href: '/docs/models/', title: 'Humans vs models' },
       { href: '/docs/packets/', title: 'Seed packets' },
-      { href: '/docs/badge/', title: 'README badge and streaks' },
       { href: '/docs/faq/', title: 'FAQ' },
     ],
   },

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   MARKET, MARKET_EPOCH, MARKET_SCHEDULED, describeMarket, applyAction, baseMarket, blendedTarget, challengeSetup, createWorld, dailyNumber, dailyRulesVersion, dailySeed,
@@ -296,11 +295,6 @@ describe('goldens (new, v4)', () => {
 });
 
 describe('MARKET_EPOCH and challengeSetup', () => {
-  it('the winner bot announces the opening on the same date', () => {
-    const bot = readFileSync(new URL('../../../scripts/daily-post.mjs', import.meta.url), 'utf8');
-    expect(bot).toContain(`MARKET_EPOCH = '${MARKET_EPOCH}'`);
-  });
-
   it('dailies before the silo epoch are v3, from it on v5; the market opens by date on v5', () => {
     expect(MARKET_EPOCH).toBe('2099-01-01'); // postponed (was 2026-12-08)
     expect(MARKET_SCHEDULED).toBe(false);

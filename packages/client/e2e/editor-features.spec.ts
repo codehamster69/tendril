@@ -62,3 +62,27 @@ test('blocks fold and Ctrl+D adds the next match as another cursor', async ({ pa
   await page.keyboard.type('wheat');
   expect(await page.evaluate(() => window.tendril!.editor.getSource())).toBe('wheat a\nwheat b\n');
 });
+
+test('completion hides crops you have not researched, and shows the signature while typing a call', async ({ page }) => {
+  await sandbox(page);
+  const type = async (text: string) => { await page.evaluate((s) => window.tendril!.editor.setSource(s), ''); await page.locator('#editor .cm-content').focus(); await page.keyboard.type(text); };
+  await page.evaluate(() => window.tendril!.editor.setUnlocks(1)); // carrot only
+  await type('plant ');
+  await page.keyboard.press('Control+Space');
+  const options = page.locator('.cm-tooltip-autocomplete li');
+  await expect(options.first()).toBeVisible();
+  await expect(page.locator('.cm-tooltip-autocomplete li', { hasText: /^carrot/ })).toHaveCount(1);
+  await expect(page.locator('.cm-tooltip-autocomplete li', { hasText: /^pumpkin/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // `unlock` is where a locked name is the point.
+  await type('unlock ');
+  await page.keyboard.press('Control+Space');
+  await expect(page.locator('.cm-tooltip-autocomplete li', { hasText: /^pumpkin/ })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await type('sell carrot, ');
+  const help = page.locator('.cm-sprout-sighelp');
+  await expect(help).toContainText('sell item, units');
+  await expect(help.locator('strong')).toHaveText('units');
+  await type('x = 3');
+  await expect(help).toHaveCount(0);
+});
