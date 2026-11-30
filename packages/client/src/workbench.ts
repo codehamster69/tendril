@@ -153,7 +153,13 @@ export function mountWorkbench({ content }: WorkbenchOptions): Workbench {
   let account: FarmApi | null = null;
   let pulling: Promise<void> | null = null;
   let pushTimer = 0;
-  const save = (): void => { if (closing || !api.panels.length) return; put(LAYOUT_KEY, encodeLayout(api.toJSON(), openIds())); schedulePush(); };
+  const save = (): void => {
+    if (closing || !api.panels.length) return;
+    // Settling after a restore re-reports the same layout: that is not a change, so it keeps its time and is not sent to the account.
+    const layout = api.toJSON(), panels = openIds(), last = decodeLayout(get(LAYOUT_KEY));
+    if (last && JSON.stringify(last.layout) === JSON.stringify(layout) && last.panels.join() === panels.join()) return;
+    put(LAYOUT_KEY, encodeLayout(layout, panels)); schedulePush();
+  };
   let saveTimer = 0;
   const saveSoon = (): void => { if (building || closing) return; window.clearTimeout(saveTimer); saveTimer = window.setTimeout(save, 200); };
   api.onDidLayoutChange(() => { saveSoon(); refreshMenus(); });
