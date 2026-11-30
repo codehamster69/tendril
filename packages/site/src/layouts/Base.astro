@@ -92,7 +92,7 @@ const ogImage = new URL(`/og/${/^\/404/.test(path) ? 'index' : path.replace(/^\/
       <div class="wrap foot">
         <p>Tendril is a farming game you play by writing code. Your programs run on your machine; the server only checks the moves.</p>
         <nav aria-label="Footer">
-          {[...TOP, ...GROUPS.flatMap((g) => visible(g.links)), { href: '/docs/leaderboard/', title: 'Fair play' }, { href: '/download/', title: 'Download' }].map((l) => <a href={l.href}>{l.title}</a>)}
+          {[...TOP, ...GROUPS.flatMap((g) => visible(g.links)), { href: '/docs/competing/#leaderboard', title: 'Fair play' }, { href: '/download/', title: 'Download' }].map((l) => <a href={l.href}>{l.title}</a>)}
         </nav>
       </div>
     </footer>
