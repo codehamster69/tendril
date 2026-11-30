@@ -8,7 +8,7 @@ const sent = new Set<string>();
 
 export function track(event: 'play_open' | 'run_code'): void {
   if (sent.has(event) || typeof fetch === 'undefined') return;
-  if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return; // dev and E2E runs are not players
+  if (navigator.webdriver || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return; // dev and E2E runs are not players
   sent.add(event);
   try {
     void fetch(`${API_ORIGIN}/api/funnel`, {
@@ -20,6 +20,7 @@ export function track(event: 'play_open' | 'run_code'): void {
 
 /** Vercel Web Analytics on the web build only (the desktop app and dev builds send nothing). */
 export function startAnalytics(): void {
-  if (location.protocol === 'app:' || !import.meta.env.PROD) return;
+  // Local servers and automated browsers (Playwright sets navigator.webdriver) must not request /_vercel/insights, which only exists on Vercel.
+  if (location.protocol === 'app:' || !import.meta.env.PROD || navigator.webdriver || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return;
   void import('@vercel/analytics').then((m) => m.inject()).catch(() => {});
 }

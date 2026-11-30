@@ -139,7 +139,7 @@ const ogImage = new URL(`/og/${/^\/404/.test(path) ? 'index' : path.replace(/^\/
 </style>
 <script>
   import { inject } from '@vercel/analytics';
-  if (import.meta.env.PROD) inject();
+  if (import.meta.env.PROD && !navigator.webdriver && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) inject();
   // The phone menu is a plain <details>; close it on Escape or a click elsewhere.
   const menus = [...document.querySelectorAll<HTMLDetailsElement>('.site-head .menu, .site-head .drop')];
   document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const m = menus.find((d) => d.open); if (m) { m.open = false; m.querySelector('summary')?.focus(); } });
