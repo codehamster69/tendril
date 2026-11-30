@@ -30,6 +30,8 @@ export function assertEquivalent(c: Case, label = ''): { ticks: number; actions:
     const log = ref.takeLog(); fast.takeLog(); actions += log.length;
     expect(fast.errors, `${where} errors`).toEqual(ref.errors);
     expect(fast.output, `${where} output`).toEqual(ref.output);
+    expect(fast.marks, `${where} marks`).toEqual(ref.marks);
+    expect(fast.paths, `${where} paths`).toEqual(ref.paths);
     expect(fast.steps, `${where} steps`).toBe(ref.steps);
     expect(fast.exhausted, `${where} exhausted`).toBe(ref.exhausted);
     expect(hashWorld(fast.world), `${where} world`).toBe(hashWorld(ref.world));

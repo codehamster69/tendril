@@ -32,8 +32,8 @@ repeat forever:
 - Blank and comment-only lines are ignored for indentation. A line may continue inside `(`, `[`, `{`.
 - Identifiers: `[A-Za-z_][A-Za-z0-9_]*`, case-sensitive. Keywords are lowercase and reserved:
   `if elif else while repeat forever times for each in from to step define def return break
-  continue pass stop and or not is true false none set global tend when every unless region`
-  (the last five are only special in rules, section 11).
+  continue pass stop and or not is true false none set global tend when every unless region crew zone rest`
+  (`tend` to `region` are only special in rules, section 11; `crew`, `zone` and `rest` only at the start of a line, section 12).
 - Integers only: `0`, `42`, `1_000`. No floats, no exponent. Literal magnitude must be <= 2^53-1.
 - Strings: `"..."` or `'...'`, escapes `\n \t \\ \" \'`. Double-quoted strings interpolate
   `{expression}`; `{{` and `}}` are literal braces. Single-quoted strings never interpolate.
@@ -171,7 +171,8 @@ Suggest the nearest built-in by edit distance <= 2.
 is absent is a compile error naming the lesson that unlocks it. Feature IDs:
 `commands` (actions + constants), `repeat`, `variables`, `if`, `while`, `for`, `functions`, `lists`,
 `records`, `queries`, `market`, `farm`, `crew` (shared, my_id, bots, buy_bot), `weather`, `orders`,
-`buildings`, `utilities`, `tend` (section 11). Default (no option) = all features.
+`buildings`, `utilities`, `tend` (section 11), `crews` (`crew`, `rest`), `zones` (`zone`, `tend zone`), `jobs` (`post`, `take`),
+`marks` (`mark`, `draw_path`) (section 12). Default (no option) = all features.
 
 ## 10. TypeScript API (`@tendril/lang`, exported from `packages/lang/src/index.ts`)
 ```ts
@@ -196,6 +197,8 @@ interface ScriptRun {
   debug(): BotDebug[];
   lineHeat(): Map<number, number>;            // steps executed per source line since creation
   takeLog(): LogEntry[];
+  marks: Mark[];                              // `mark x, y, text` output: {bot, tick, x, y, text}; the viewer clears it after drawing
+  paths: DrawnPath[];                         // `draw_path list` output: {bot, tick, points}; same
   close(): void;
 }
 createRun(world: World, source: string, opts?: CompileOptions): ScriptRun   // throws CompileError{diagnostics}
@@ -275,3 +278,58 @@ catches first (`when empty:` above `when empty and dry:`). `dry` and `moisture <
 so a rules program is shorter than the plumbing it replaces. Old programs score as before. LANGUAGE_VERSION stays 1: `tend`,
 `when`, `every`, `region` and `unless` are only special at the start of a block head or rule line, so a variable called
 `when` or a function called `unless` still works.
+
+## 12. Crews, zones, the job board and marks
+Four groups of words for programs with several bots. None of them is a new rule of the farm: like `tend`, each one is rewritten by
+`compile` into ordinary Sprout before the program runs, so the action log, replays, golden hashes and `RULES_VERSION` are unchanged,
+and a program that does not use them compiles to exactly the code it did before (`test/compat.test.ts` checks every stored program).
+`expandTend(source)` prints the result. `compile` also returns `program.crews` and `program.zones` so the editor and farm view can
+show them. `countTokens` counts only the tokens a player wrote, never the generated code. `LANGUAGE_VERSION` stays 1.
+
+```
+zone beds = region 1, 0 to 9, 5
+
+crew pickers, 2 bots:
+    tend zone beds:
+        when ripe: harvest
+        when empty: plant carrot
+        when dry: post "water", position()
+    when full: sell everything
+
+crew waterers, 1 bot:
+    repeat forever:
+        job = take("water")
+        if job:
+            go_to job
+            water
+        else:
+            wait 5
+```
+
+**Crews.** `crew name, N bots:` (or `1 bot`) gives its indented body to the next N bots by id, in the order the crews are written;
+`rest:` (last, at most one) takes every bot after them. It compiles to `if my_id() < N1: ... elif my_id() < N1 + N2: ... else: ...`.
+Code above the first crew runs for every bot first (functions, a `buy_bot` line). After the first crew only crews and zones may follow.
+A bot past the last named crew, with no `rest:`, says `Bot 3 is in no crew: your crews ask for 3 bots.` once and stops, so a bot bought
+later is visibly idle until you add room for it. Crew names are labels for the editor; they must be unique. Inside a crew, `tend` and
+`when` work as in section 11 (the crew's own `when` rules run between its tiles), and the tiles split among the crew's bots only:
+bot `my_id() - start` of `min(N, bots() - start)`. `crew`, `rest` and `zone` are only special at the start of a line shaped like these
+heads, so a variable called `rest` or `zone` still works.
+
+**Zones.** `zone name = region x1, y1 to x2, y2` names an area; the corners are plain numbers (a leading `-` is fine) in any order, which keeps a zone drawable and editable
+from the farm. `tend zone name:` is exactly `tend region x1, y1 to x2, y2:`. A zone line costs nothing and compiles to nothing.
+Names are unique; a zone may be declared before or after the crew that uses it, but only at the start of a line.
+
+**The job board.** `post kind, pos` puts a job on the shared board; `take(kind)` removes and returns the oldest waiting job of that kind
+(its `{x, y}`), or `none`. Written in Sprout over `shared._jobs`: a list of `{kind, x, y, by, t}` in posting order. Bots act in id order every tick, so
+who gets which job never varies. The same kind and position is on the board once; the board holds 200 jobs and a post past that does
+nothing. Jobs are not saved with the farm. If a program defines or assigns `post` or `take` itself, its own meaning wins and nothing is added.
+The two functions are put in front of a program only when it uses them, and every generated line is attributed to the line of the first use.
+
+**Marks.** `mark x, y, text` and `draw_path list` are output like `say`: free, no ticks, never in the action log, no effect on the farm.
+They fill `run.marks` and `run.paths` (at most 2,000 each; a longer path keeps its first 200 points) for the farm view to draw and clear. `mark 1` with too few
+arguments is a runtime error in that bot. `mark` and `draw_path` may also be assigned or defined by a program, like `post` and `take`.
+
+**Errors.** `crew a, 2 bts:` gets "Did you mean `bots`?"; `tend zone bedz:` gets "Did you mean `beds`?" and lists the zones you named; duplicate crew or zone
+names, a second `rest:`, a `rest:` that is not last, code after a crew, a `tend` or `when` outside a crew once crews exist, and a zone corner that is not a number are
+errors that say what to change. Features: `crews`, `zones`, `jobs`, `marks`; the campaign lessons do not unlock them.
+

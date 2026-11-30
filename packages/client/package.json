@@ -17,6 +17,7 @@
     "electron:pack": "electron-builder --config electron-builder.yml --publish never"
   },
   "dependencies": {
+    "@vercel/analytics": "^1.6.1",
     "electron-updater": "^6.8.11"
   },
   "devDependencies": {
