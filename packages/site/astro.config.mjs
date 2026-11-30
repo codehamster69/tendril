@@ -13,6 +13,17 @@ const site = process.env.PUBLIC_ORIGIN
 export default defineConfig({
   site,
   trailingSlash: 'ignore',
+  // Old URLs from before the docs merge and the menu cut (2026-11-30). Keep these so shared links still land.
+  redirects: {
+    '/docs/daily': '/docs/competing/#daily',
+    '/docs/leaderboard': '/docs/competing/#leaderboard',
+    '/docs/rating': '/docs/competing/#rating',
+    '/docs/market': '/docs/competing/#market',
+    '/docs/badge': '/docs/competing/#badge',
+    '/docs/models': '/docs/competing/#models',
+    '/bench': '/leaderboard/?author=model',
+    '/season-1': '/play/?mode=daily',
+  },
   integrations: [mdx(), sitemap({
     filter: (page) => !page.includes('/play/') && !page.includes('/packets/view'),
     // Closed daily pages are rendered by the API function, so the build cannot list them: they get their own sitemap (G2).
