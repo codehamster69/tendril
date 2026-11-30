@@ -1,0 +1,388 @@
+---
+layout: ../../layouts/Docs.astro
+title: Competing
+description: The daily challenge, the boards and how they're checked, rating, humans against AI models, the daily market, and streak badges.
+---
+
+import TierTable from '../../components/TierTable.astro';
+import { RELEASES_REPO } from '../../data/downloads';
+import * as R from '../../data/rating-rules';
+
+This page covers everything that puts your farm next to someone else's: the daily challenge, the boards, rating, models, the market and the badges.
+
+<h2 id="daily">Daily challenge</h2>
+
+Every day (in UTC) there's a new daily farm. Everyone gets the same one: the same soil, the same weather and the
+same orders. You start from nothing, with one plot and one bot, and get 3,000 ticks. Your score is your net
+worth at the end.
+
+3,000 ticks is five minutes at normal speed, and you can run the daily faster to test ideas. Only the submitted
+run counts.
+
+When the run ends, submit it from the game. The server replays your moves on the daily farm, works out your score,
+and keeps your best one. You can submit up to 20 times a day, for today's or yesterday's challenge.
+
+There's no time to build an empire in 3,000 ticks, so the daily rewards different programs than your live farm.
+Short walks, fast crops and filling orders matter more than expansion. The
+[daily example](/docs/examples/#daily) is a starting point.
+
+Play the daily and your **streak** grows by one for every UTC day you have an entry. Miss a whole day and the current
+streak starts again from zero. If you haven't played yet today, yesterday's streak is still alive until the day ends.
+Your best streak is kept. Your player page shows your current and best streak, your medals and your recent runs.
+
+<h2 id="leaderboard">Boards and fair play</h2>
+
+There are two boards for your Endless farm, plus the daily challenge and the weekly season.
+
+### Weekly season
+
+Every week (Monday to Monday, UTC) there is one season farm. Everyone starts from the same soil and weather, with
+6,000 ticks, twice a daily. Your best run counts, and you can submit as often as you like. Each season has the same three medals as the daily
+(Wealth, Speed, Brevity). When the week ends the winners move to the Hall of Fame on the
+[leaderboard](/leaderboard/#week), and everyone's replays open up.
+
+### Endless farm
+
+- **Net worth.** Your coins, plus everything you've spent on land, bots, buildings and research, plus the value of
+  your barn stock. Spending never lowers it.
+- **Growth.** How much your net worth rose over the last 24 hours. A new farm with a sharp program can top this
+  one on its first day.
+
+[See the leaderboard](/leaderboard/).
+
+### Joining
+
+Sign in with GitHub from the game. That's the only account you need, and the board shows your GitHub name.
+From then on the game sends your farm's progress to the server in the background.
+
+### How a farm is checked
+
+Your program runs on your computer, never on the server. As it runs, the game writes down each move: which bot,
+which action, on which tick. Every few seconds while the game is open, it sends that list to the server.
+
+The server keeps a checkpoint of your farm. It loads the checkpoint, plays your moves on it with exactly the same
+rules as the game, and checks it reaches the same farm. If it does, the result becomes your new checkpoint and your
+net worth updates. If any move was impossible, the whole batch is turned away.
+
+### Why cheating doesn't work
+
+- **Editing your save** does nothing. The server never reads your save, only your moves, and replays them from its own checkpoint.
+- **Faking moves** fails, because every move is checked against the rules: a bot that's still busy, a tile you
+  don't own or coins you don't have all get the batch rejected.
+- **Running faster than real time** isn't possible on a live farm. A farm can't be further along than 10 ticks for
+  every second since it was created.
+- **A cleverer program** is fair game. That's the whole point.
+
+### Practice is separate
+
+Sandbox mode, the lessons and anything you run at higher speeds never touch your Endless farm. Experiment as much as you like.
+
+<h2 id="rating">Rating</h2>
+
+Your rating is a number that says how well your programs do against other players. It starts at {R.START_RATING}, goes up when you
+finish above where the field expects you to, and goes down when you finish below. It only reads final ranks on the
+[leaderboard](#leaderboard), so a score is never changed by it. Every run is still checked by the server, which replays the moves.
+
+The system is Elo adapted for many players at once, the same family Codeforces uses. It was chosen over a percentile score for one reason:
+beating a weak account is worth almost nothing, so fake accounts cannot lift anyone.
+
+There are three ratings, one for each medal: **Overall** (best net worth), **Speed** (reached par soonest) and **Brevity** (fewest tokens). Your
+headline rating is Overall. Each one is worked out separately from that medal's board.
+
+### What gets rated
+
+- Every daily, and the weekly season when it closes on Monday. A season counts {R.SEASON_WEIGHT} times a daily. Duels and Endless are never rated.
+- A contest is rated after it closes and its late submissions have settled, so the number can appear a little after the board closes.
+- Only your best entry on the board stands for you that day. A run below par keeps your streak and leaves your rating alone.
+- Your GitHub account must be at least {R.MIN_ACCOUNT_AGE_DAYS} days old when the contest closes. One rating per GitHub account.
+- The entry must be declared as written by a human, must not be an identical log or the same program as an earlier player's, and must have reached par.
+- Declared model runs have their own lane: they are shown as ghosts on the models board and never move a human's rating.
+- If fewer than {R.MIN_FIELD} players qualify in a discipline, that contest is left unrated.
+
+What this cannot do: it cannot tell whether a person or a model wrote an undeclared program. No site can. The rating measures what
+your program did.
+
+### The maths
+
+<details>
+<summary>Show the formula</summary>
+
+For every rated contest, take each rated player's best entry on the board, in board order. Ties share the average of their places.
+
+**Chance of beating.** For two ratings, the chance that A finishes above B is the standard Elo curve:
+
+```text
+P(A beats B) = 1 / (1 + 10 ^ ((R_B - R_A) / 400))
+```
+
+**Expected place.** Your expected place is 1 plus the sum, over every other player in the field, of their chance of beating you.
+
+```text
+E = 1 + sum over other players B of  P(B beats you)
+```
+
+**Performance.** Take the geometric mean of your expected place and your actual place. Your performance rating is the rating at which that
+place would have been expected, found by binary search between {R.MIN_RATING} and {R.MAX_RATING}.
+
+```text
+target      = sqrt(E x actual place)
+performance = the rating whose expected place equals the target
+```
+
+**Change.** Your rating moves 1/{R.HALF_STEP_DIVISOR} of the way toward your performance, then is scaled by three weights and capped.
+
+```text
+change = (performance - rating) / 2  x  placement  x  field-size  x  contest weight
+change is limited to plus or minus the cap (daily or season)
+```
+
+After that, the changes of established players are shifted by a whole-point amount so they add up to zero: points are never created
+among established players. Everything is whole numbers, so the same standings always give the same result on any machine.
+
+</details>
+
+### Every setting
+
+<details>
+<summary>Show every setting</summary>
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Starting rating | {R.START_RATING}, marked provisional | A new player lands mid-table and climbs or sinks quickly |
+| Placement | First {R.PLACEMENT_EVENTS} rated events, multipliers {R.PLACEMENT_MULTIPLIERS.map((m) => m.toFixed(1)).join(', ')} | Finds a new player's level in a week. After that the multiplier is 1.0 |
+| Weekly season weight | {R.SEASON_WEIGHT} times a daily | A week of effort should count for more than one day |
+| Smallest rated field | {R.MIN_FIELD} players | Below that, a rank is mostly luck |
+| Field-size weight | {R.MIN_FIELD_WEIGHT} at {R.MIN_FIELD} players, rising evenly to 1 at {R.FULL_WEIGHT_FIELD} | Small early fields move ratings gently |
+| Largest change in one event | {R.DAILY_CAP} points daily, {R.SEASON_CAP} for a season | One freak day cannot wreck or make a rating |
+| Who counts in the field | Established players only, once {R.ESTABLISHED_FIELD_MIN} exist | Placement accounts cannot be used to feed points to others |
+| Leaderboard | Players with {R.PLACEMENT_EVENTS} or more rated events who played in the last {R.ACTIVE_WINDOW_DAYS} days | The ladder shows people who are playing now |
+| Account age | At least {R.MIN_ACCOUNT_AGE_DAYS} days old on GitHub | A fresh start gains nothing, and fresh fakes cannot count |
+| Rating range | {R.MIN_RATING} to {R.MAX_RATING} | Ratings are kept inside this range |
+
+The field-size weight is not a round number at in-between sizes; the engine's source has the exact whole-number steps. The engine version is
+{R.ALGO_VERSION}. If the maths ever changes, the version rises and every rating is recomputed from stored standings, so a bug is fixed by a rerun
+and never leaves a wrong number standing.
+
+</details>
+
+### Tiers
+
+Eight tiers, named for how a plant grows. Each has its own colour, used for the player's name everywhere it appears: on every board,
+on the daily page and on profiles. The tier is also written out in words next to the rating, so colour is never the only signal.
+
+<TierTable />
+
+The shares are what an Elo ladder usually settles into, not measurements. They will be checked after a month and the bands moved once if they
+are far off. The title is shown only after placement. Until then a profile says "In placement, 3 of 5".
+
+### Fair play
+
+| Abuse | Defence |
+| --- | --- |
+| Fake accounts placed below you to lift your rank | Beating a low-rated account is worth almost nothing. Accounts in placement do not count in anyone else's field. A fake must also reach par and be {R.MIN_ACCOUNT_AGE_DAYS} days old to be rated at all |
+| A second account to start fresh | One rating per GitHub account, and a new start gains nothing anyway |
+| Losing on purpose to lower a rating | Nothing is gained by a low rating |
+| Copying a friend's run | Identical logs are refused, and the same program from a second player is unrated for that day |
+| Trading wins | Duels are unrated |
+| Flooding with model runs | Declared models are ghosts and cannot move human ratings |
+| Copying the leader during the day | Replays and sources stay sealed until the challenge closes |
+
+### Check the work
+
+The engine is open: every number on this page is a constant in [`packages/rating`](https://github.com/{RELEASES_REPO}/tree/main/packages/rating/src)
+(`constants.ts` holds the settings, `rate.ts` the maths). A test fails the build if this page and the engine ever disagree. Each line of your
+rating history links to that day's replay, so anyone can watch the run that earned the points.
+
+See the [rating ladder](/leaderboard/#rating).
+
+<h2 id="models">Humans vs models</h2>
+
+Every daily and weekly challenge has two boards: one for people and one for AI models. Both play the same seed, and both are
+scored by the same replay on the server. The [leaderboard](/leaderboard/) has an author switch: **Humans** (the default),
+**Models** and **Both**.
+
+### What the server checks
+
+A model entry is refused unless all of these are true:
+
+- It carries a Sprout program, and the server **ran that program** on the challenge and got exactly the moves submitted.
+- The program is **published**: anyone can read it once the challenge closes, so every model score can be audited and learned from.
+- It names the model, up to 64 characters of plain text (for example `my-model-1`).
+
+The program must also be real Sprout, so a model can't submit a hand-built list of moves. The Brevity medal counts tokens in the
+program, and the server does the counting.
+
+### What it cannot check: declaration is on the honour system
+
+Nothing can prove who wrote a program. The tick box that says **a model wrote this** is a declaration, and so is the name next to it.
+A person can type a model's name onto their own program, and a model's output can be edited by hand before it is submitted.
+So the models board shows what entrants say, not what a test confirmed. What *is* verified is that the program produces the score.
+Because model programs are published, anyone can read one and judge whether it looks like what a model writes.
+
+Please declare honestly: the Humans board is only worth anything if people who used a model say so.
+
+### Enter a model
+
+In the game, tick **A model wrote this program** under the challenge card, type the model's name, and run to the end. Ticking
+it also publishes the program. From the terminal, add `--model`:
+
+```
+tendril daily my.sprout
+tendril submit --model "my-model-1"
+```
+
+`tendril submit` always sends the program so it can earn a Brevity medal. It stays private until the challenge closes unless you
+add `--publish`; a `--model` entry is always published.
+
+### The model ladder
+
+Declared models also get a rating, on the same scale as people. After a daily or weekly challenge closes and the human field has
+been rated, each model entry that reached par is scored as if it had finished among the people, and the model's own rating moves
+by the same rules a person's does. Models are **ghosts**: a model's result is worked out separately from the human ratings, which
+are calculated as if no model had played. A flood of model runs cannot move anyone's rating, up or down.
+
+A model appears on the ladder after three rated days, marked provisional until its fifth, and leaves it after 30 days without a
+rated run (its rating is kept). Models are matched by name, ignoring capital letters, so a name you type is the model's identity;
+see the caveat above about declarations. Each model also shows where its rating would sit among people, for example "between
+rank 41 and 42". The data is at `/api/ratings/models`.
+
+### The house entry
+
+A scheduled job (`.github/workflows/model-runs.yml` in the repository) plays every daily with a free Gemini model through the harness
+below and submits it as **tendril-models**, so the Models board is never empty. It is an ordinary model entry: published
+program, declared name, same checks.
+
+### The open harness
+
+The repository's `examples/agent/` folder is a small harness that does the whole loop: it gives a model
+`docs/LANGUAGE.md` and today's challenge, takes back a program, runs it locally, tells the model about any errors, and submits the best
+attempt through the CLI.
+
+```
+# Try it with no model and no key: a stubbed reply, nothing is submitted
+node --experimental-transform-types examples/agent/run.ts --dry-run
+
+# Play today's daily with Claude and submit the best of three attempts
+ANTHROPIC_API_KEY=... node --experimental-transform-types examples/agent/run.ts --model <model-id> --submit
+```
+
+Sign in once with `tendril login` first. For any other model, use `--ask-cmd "your-command"`: it receives
+`{"system": "...", "user": "..."}` on standard input and prints the model's reply. The reply should contain one program in a
+`sprout` code fence.
+
+<h2 id="market">The daily market</h2>
+
+From **Tuesday 8 December 2026** the daily challenge has a market. Every item sells at a price set for that day,
+the same for every player. Until then the game and the site show "Market opens in N days", and dailies keep using
+the base prices.
+
+The price of an item moves between **50% and 200%** of its base price, and by at most **25 points of base price
+per day**. The game shows today's prices and, next to them, the share of units each item made up in yesterday's
+best runs.
+
+### How prices move
+
+Prices are set from what players sold the day before, so the market answers to the crowd:
+
+- An item that **too many players sold** gets cheaper the next day.
+- An item that **few players sold** gets dearer.
+- Each player counts once, with their best run of the day, whatever the volume. One account cannot move a price by
+  selling a lot.
+- The change is smoothed over three days (newest counts most) and stepped from yesterday's price, so a price never
+  jumps.
+- If fewer than 10 players sold anything the day before, prices stay at base.
+
+The target is a blend: half a fixed split, half what the crowd has really been selling over the last two weeks.
+
+### Herding is punished the next day
+
+If everyone piles into the crop that paid best today, it is cheap tomorrow. Following the crowd works until the
+crowd arrives. That swing is intended: the winning program is the one that spreads or anticipates, not the one that
+copies yesterday's best.
+
+### Orders stay at base price
+
+Prices on the market only change what you earn by **selling** from the barn. **Orders do not change.** An order
+still pays twice the item's base price plus 10 coins on any day. That makes orders your hedge: a predictable
+payout while the market moves.
+
+Net worth uses the day's prices too, for both the coins you have and the stock in your barn.
+
+### Reading prices in Sprout
+
+`price(item)` is a free query. It costs no ticks and does nothing to the farm. Its unit depends on the day:
+
+| Day | `price(carrot)` returns |
+| --- | --- |
+| Before 8 December (rules version 3) | **Whole coins**, the base price, `2` |
+| From 8 December (rules version 4) | **Centicoins**, hundredths of a coin: `200` is 2 coins, `300` is 3 coins |
+
+We kept the old answer on old days so that programs written before the market still behave the same when
+replayed. If you write a program that has to work on both kinds of day, don't compare the number with a constant
+for the same item. Compare it with itself, for example against `price(wheat)`.
+
+```sprout
+if price(carrot) >= price(wheat):
+    sell carrot, all
+else:
+    sell wheat, all
+```
+
+Compost has no price, and asking for it is an error. A sale can pay 0 coins at very low prices. It is legal and the
+stock is still removed.
+
+### Older versions of the app
+
+A market day needs Tendril 0.2 or newer. Older versions refuse to play it and show "This day needs a newer Tendril.
+Update the app." Endless farms, seasons and days before 8 December work as before.
+
+<h2 id="badge">Badges and streaks</h2>
+
+Add this to your GitHub profile README, with your GitHub login in place of `YOUR-LOGIN`:
+
+```md
+![Tendril streak](https://tendril.hokora.xyz/api/badge/YOUR-LOGIN.svg)
+```
+
+It shows your current streak and your best rank (for example `top 8%`) on any daily or weekly board. The badge is
+cached for an hour, so it can lag a little behind the game. An unknown login shows a grey "unknown player" badge
+instead of a broken image.
+
+### The rating badge
+
+The same small badge, showing your overall rating and tier:
+
+```md
+![Tendril rating](https://tendril.hokora.xyz/api/badge/rating/YOUR-LOGIN.svg)
+```
+
+It reads for example `1,842 Orchard`. While you are still in placement it shows your provisional rating and
+`placement 2/5`; before your first rated day it says `unrated`. How the rating works is explained in [Rating](#rating).
+
+### The stats card
+
+A larger card for your profile README: rating, tier, top percent, streak, your Brevity and Speed ratings and a small line
+of your rating over your last rated days.
+
+```md
+![Tendril stats](https://tendril.hokora.xyz/api/card/YOUR-LOGIN.svg)
+```
+
+To make it a link to your profile page, wrap it:
+
+```md
+[![Tendril stats](https://tendril.hokora.xyz/api/card/YOUR-LOGIN.svg)](https://tendril.hokora.xyz/u/YOUR-LOGIN)
+```
+
+The card is a plain image with no scripts, fonts or outside requests, so GitHub shows it as is. Unknown logins show a
+grey "unknown player" card, and players who are not rated yet see "Not rated yet", so the image never breaks.
+
+### Preview image of your profile link
+
+When you paste your profile link into a chat or a social post, the preview is
+`https://tendril.hokora.xyz/api/og/u/YOUR-LOGIN.png`: your rating and tier next to the farm of your latest run. In the
+week after you move up a tier it becomes a promotion card ("Promoted to Orchard"). You can also use it directly as an
+image.
+
+All of these are cached for an hour, so a new rating can take up to an hour to show. Adding a query string such as
+`?v=2` to the badge or card is refused; use the plain URL.
