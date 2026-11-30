@@ -6,7 +6,7 @@ import { API, compile, countTokens, unparse } from '../src/index.ts';
 import { SOFT_NAMES } from '../src/api.ts';
 
 const root = new URL('../../../', import.meta.url);
-const read = (p: string): string => readFileSync(new URL(p, root), 'utf8');
+const read = (p: string): string => readFileSync(new URL(p, root), 'utf8').replace(/\r\n/g, '\n'); // Windows checkouts may use CRLF
 
 export function storedPrograms(): Record<string, string> {
   const out: Record<string, string> = {};
