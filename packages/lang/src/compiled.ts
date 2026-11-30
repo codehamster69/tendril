@@ -26,10 +26,10 @@ import type { Program } from './parser.ts';
 import { SproutError } from './errors.ts';
 import { explainSellRefusal } from './sell-note.ts';
 import {
-  binary, bounded, equal, index as listIndex, list, LoopFlow, MAX_COLLECTION, member, nameOf, nearestDrop, numeric, record, ReturnFlow,
+  addMark, addPath, binary, bounded, equal, index as listIndex, list, LoopFlow, MAX_COLLECTION, member, nameOf, nearestDrop, numeric, record, ReturnFlow,
   silos, StopFlow, text, truth,
 } from './interpreter.ts';
-import type { BotDebug, BotState, Frame, RecordValue, RunOptions, ScriptError, ScriptRun, StepResult, Value, OutputLine, FunctionValue } from './interpreter.ts';
+import type { BotDebug, BotState, Frame, RecordValue, RunOptions, ScriptError, ScriptRun, StepResult, Value, OutputLine, FunctionValue, Mark, DrawnPath } from './interpreter.ts';
 
 /** Marks the compiled body on a function value. A symbol key stays invisible to Object.keys, so equality and printing are unchanged. */
 const CODE = Symbol('sprout.code');
@@ -228,6 +228,8 @@ def('quota', (R, _b, a) => briefQuota(R.world, item('quota', a, 0))); def('bot_c
 def('nearest_drop', (R, b) => nearestDrop(R.world, R.world.bots[b.bot]!));
 const say: Handler = (R, b, a) => { if (R.output.length < 2000) R.output.push({ bot: b.bot, tick: R.world.tick, text: a.map((v) => text(v)).join(' ').slice(0, 2000) }); return null; };
 def('say', say); def('print', say);
+def('mark', (R, b, a) => addMark(R, b.bot, R.world.tick, a));
+def('draw_path', (R, b, a) => addPath(R, b.bot, R.world.tick, a));
 def('len', (_R, _b, a) => { const v = need('len', a, 0); return typeof v === 'string' || Array.isArray(v) ? v.length : Object.keys(record(v)).length; });
 def('str', (_R, _b, a) => text(need('str', a, 0)));
 def('int', (_R, _b, a) => { const v = need('int', a, 0); const n = typeof v === 'string' && /^-?\d+$/.test(v) ? Number(v) : typeof v === 'number' ? v : NaN; return Number.isSafeInteger(n) ? n : null; });
@@ -554,7 +556,7 @@ function compileProgram(program: Program, source: string, flags: CompileFlags): 
 
 export class FastRun implements ScriptRun {
   readonly engine = 'compiled' as const;
-  pending: LogEntry[] = []; errors: ScriptError[] = []; output: OutputLine[] = [];
+  pending: LogEntry[] = []; errors: ScriptError[] = []; output: OutputLine[] = []; marks: Mark[] = []; paths: DrawnPath[] = [];
   sellMemo = new Map<string, number>();
   steps = 0; exhausted = false;
   shared: RecordValue = Object.create(null) as RecordValue;

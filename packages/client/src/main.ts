@@ -26,6 +26,7 @@ import { worldSeedOf } from './challenge-setup';
 import { mountGoalHud } from './goal-hud';
 import { mountRival } from './machine';
 import { FarmApi, signedInHint, wireSiteLinks } from './api-client';
+import { startAnalytics, track } from './funnel';
 import { mountJoinDuel } from './join-duel';
 import { mountAutoSync } from './autosync';
 import { mountSound } from './sound';
@@ -49,6 +50,8 @@ function isFirstVisit(): boolean {
 }
 initSettings();
 wireSiteLinks();
+startAnalytics();
+if (location.protocol !== 'app:') track('play_open');
 mountJoinDuel();
 mountSound();
 const query = new URLSearchParams(location.search);
@@ -107,6 +110,7 @@ mountStage({ loop, editor, api, current: isSeason ? 'season' : mode, ranked: sim
 mountStartCard({ loop, skip: !!stress || firstRun, info: challenge ? challengeCardInfo(challenge) : mode === 'campaign' ? { eyebrow: `Lesson · ${lesson.title}`, goal: lesson.goal, par: null, ticks: lesson.tickLimit } : null });
 mountCatalogue({ editor }); // after the stage: it badges the menu button and entry
 mountWorldFeedback({ view, editor });
+if (!stress) { const run = loop.run.bind(loop); loop.run = () => { track('run_code'); run(); }; } // M1: "ran code" counter
 mountLiveCode({ loop, editor });
 if (!stress) mountDryRun({ loop, editor }); // after the stage: it adds a button to the transport bar
 if (!stress && sim.ranked) mountWelcomeBack({ sim, api, revealLine: (line) => editor.revealLine(line) });

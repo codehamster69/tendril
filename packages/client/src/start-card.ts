@@ -63,7 +63,7 @@ export function mountStartCard({ loop, info, skip }: { loop: GameLoop; info: Sta
       : el('span', { text: 'None open yet. They arrive as the day goes on.' });
     const b = info.brief;
     const parRow = b
-      ? (b.parText === null ? [] : [row('Par', b.practice ? `${b.parText}. Practice runs are never rated.` : `${b.parText}. Reach it, with a program on the slate, and the run is rated.`)])
+      ? (b.parText === null ? [] : [row('Beat this', el('span', { class: 'start-target' }, el('b', { text: b.parText }), ` is par: 90% of what a reference program earns on today's farms. ${b.practice ? 'Practice runs are never rated.' : 'Reach it, with a program on the slate, and the run is rated.'}`))])
       : (info.par === null ? [] : [row('Par', `${fmt(info.par)} coins. Reach it and the run is rated.`)]);
     body.replaceChildren(
       ...(b ? [el('blockquote', { class: 'start-notice', text: b.notice })] : []),
