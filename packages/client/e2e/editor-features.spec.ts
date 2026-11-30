@@ -132,3 +132,19 @@ test('trace: a selected bot says why, a tile lists its events, a hovered line ou
   await expect(page.locator('#trace-tile')).toContainText('Last events at (1, 0)');
   await expect(page.locator('#trace-tile li').first()).toContainText(/line \d/);
 });
+
+test('mark and draw_path draw on the farm; an idle bot says why', async ({ page }) => {
+  await sandbox(page);
+  await setSource(page, 'repeat 3 times:\n    mark 1, 0, "hello"\n    route = [barn, {x: 1, y: 0}]\n    draw_path route\n    wait 10\nmove east\n');
+  await page.locator('#speed').evaluate((el: HTMLSelectElement) => { el.value = '16'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await press(page, '#btn-run');
+  const layer = page.locator('.ml-layer');
+  await expect(layer).toHaveAttribute('data-marks', '1');
+  await expect(layer).toHaveAttribute('data-paths', '1');
+  await expect(layer.locator('.ml-label')).toHaveText('hello');
+  await expect(layer.locator('polyline')).toHaveCount(1);
+  await page.waitForTimeout(500);
+  await press(page, '#btn-pause');
+  await page.getByRole('tab', { name: /^bots/i }).first().click();
+  await expect(page.locator('#bots-panel')).toContainText('idle · its program ended');
+});

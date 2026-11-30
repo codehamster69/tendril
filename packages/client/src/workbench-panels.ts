@@ -8,6 +8,7 @@ import { buildSettingsPanel } from './settings-panel';
 import type { Snapshot } from './sim-types';
 import type { TileInfo } from './tile-info';
 import { traceCards } from './trace-ui';
+import { idleReason } from './trace';
 import { PANELS, type PanelId } from './workbench-layout';
 
 const byId = (id: string): HTMLElement | null => document.getElementById(id);
@@ -20,13 +21,15 @@ function botsPanel(): HTMLElement {
   const list = el('ul', { class: 'wb-bot-list' });
   host.append(note, list);
   let last = 0;
+  const status = new Map<number, string>();
+  listen<{ bots: { bot: number; status: string }[] }>('debug', (d) => { status.clear(); for (const b of d.bots) status.set(b.bot, b.status); });
   listen<Snapshot>('snapshot', (s) => {
     const now = performance.now();
     if (now - last < 250) return;
     last = now;
     note.hidden = s.bots.length > 0;
     const rows: HTMLElement[] = s.bots.map((b, i) => {
-      const doing = b.op === null || b.busyUntil <= s.tick ? 'idle' : `${OPS[b.op]} · ${b.busyUntil - s.tick}t left`;
+      const doing = b.op === null || b.busyUntil <= s.tick ? idleReason(i, status.get(i)) : `${OPS[b.op]} · ${b.busyUntil - s.tick}t left`;
       const dot = el('i', { class: 'wb-dot' }); dot.style.background = BOT_COLORS[i % BOT_COLORS.length]!;
       return el('li', { class: 'wb-bot' }, dot, el('b', { text: `Bot ${i}` }), el('span', { class: 'wb-bot-at', text: `${b.x}, ${b.y}` }), el('span', { class: 'wb-bot-doing', text: doing }));
     });

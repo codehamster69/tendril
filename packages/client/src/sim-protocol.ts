@@ -1,3 +1,4 @@
+import type { DrawnPath, Mark } from '@tendril/lang/src/index.ts';
 import type { LogEntry, Setup, ViewScalars } from '@tendril/sim/src/index.ts';
 import type { GoalProgress } from './goal-progress';
 import type { BotDebug, Diagnostic, OutputLine, ScriptError } from '@tendril/lang/src/index.ts';
@@ -36,6 +37,9 @@ export interface StateMessage {
   hash: string; // FNV diagnostic only, not verification. '' after a light step.
   view: ViewUpdate;
   output: OutputLine[];
+  /** `mark` labels and `draw_path` lines drawn since the last reply (output only, never logged). */
+  marks: Mark[];
+  paths: DrawnPath[];
   errors: ScriptError[];
   diagnostics: Diagnostic[];
   log: LogEntry[];
