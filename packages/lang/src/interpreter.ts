@@ -42,10 +42,29 @@ export interface BotState {
 export interface Event { k: 'line' | 'work' | 'action'; line: number }
 export interface ScriptError { bot: number; line: number; col: number; tick: number; message: string }
 export interface OutputLine { bot: number; tick: number; text: string }
+/** A label from `mark x, y, text`. Output only: never logged, never part of the farm. The viewer clears `marks` and `paths` when it has drawn them. */
+export interface Mark { bot: number; tick: number; x: number; y: number; text: string }
+/** A line from `draw_path list`. */
+export interface DrawnPath { bot: number; tick: number; points: { x: number; y: number }[] }
+export const MAX_MARKS = 2000;
+export const MAX_PATH_POINTS = 200;
+/** Shared by both engines so `mark` and `draw_path` mean the same everywhere. */
+export function addMark(run: { marks: Mark[] }, bot: number, tick: number, a: Value[]): null {
+  if (a.length < 3) throw new SproutError('mark needs x, y and a label: mark 2, 1, "dry".');
+  const x = numeric(a[0]!), y = numeric(a[1]!), label = text(a[2]!).slice(0, 200);
+  if (run.marks.length < MAX_MARKS) run.marks.push({ bot, tick, x, y, text: label });
+  return null;
+}
+export function addPath(run: { paths: DrawnPath[] }, bot: number, tick: number, a: Value[]): null {
+  if (a.length < 1) throw new SproutError('draw_path needs a list of positions.');
+  const points = list(a[0]!).slice(0, MAX_PATH_POINTS).map((v) => { const r = record(v); return { x: numeric(r.x!), y: numeric(r.y!) }; });
+  if (run.paths.length < MAX_MARKS) run.paths.push({ bot, tick, points });
+  return null;
+}
 export interface BotDebug { bot: number; line: number | null; status: 'ready' | 'busy' | 'thinking' | 'paused' | 'done' | 'error'; vars: { name: string; value: string }[]; stack: { fn: string; line: number }[] }
 export interface StepResult { ticks: number; paused: { bot: number; line: number } | null }
 export interface ScriptRun {
-  readonly world: World; pending: LogEntry[]; errors: ScriptError[]; output: OutputLine[];
+  readonly world: World; pending: LogEntry[]; errors: ScriptError[]; output: OutputLine[]; marks: Mark[]; paths: DrawnPath[];
   step(ticks: number): StepResult; stepLine(): StepResult; setBreakpoints(lines: Iterable<number>): void;
   debug(): BotDebug[]; lineHeat(): Map<number, number>; takeLog(): LogEntry[]; close(): void;
   /** Interpreter steps run so far, summed over every bot and tick. Deterministic: depends only on the program and the world. */
@@ -101,7 +120,7 @@ export function binary(op: string, a: Value, b: Value): Value {
 }
 
 class Run implements ScriptRun {
-  pending: LogEntry[] = []; errors: ScriptError[] = []; output: OutputLine[] = [];
+  pending: LogEntry[] = []; errors: ScriptError[] = []; output: OutputLine[] = []; marks: Mark[] = []; paths: DrawnPath[] = [];
   private sellMemo = new Map<string, number>();
   private bots: BotState[] = []; private shared: RecordValue = Object.create(null) as RecordValue;
   private breakpoints = new Set<number>(); private heat = new Map<number, number>(); private cursor = 0;
@@ -272,6 +291,8 @@ class Run implements ScriptRun {
       case 'quota': return briefQuota(w, item(0)); case 'bot_cap': return briefBotCap(w); case 'plot_cap': return briefPlotCap(w);
       case 'nearest_drop': return nearestDrop(w, bot);
       case 'say': case 'print': { if (this.output.length < 2000) this.output.push({ bot: b.bot, tick: w.tick, text: a.map((v) => text(v)).join(' ').slice(0, 2000) }); return null; }
+      case 'mark': return addMark(this, b.bot, w.tick, a);
+      case 'draw_path': return addPath(this, b.bot, w.tick, a);
       case 'len': { const v = arg(0); return typeof v === 'string' || Array.isArray(v) ? v.length : Object.keys(record(v)).length; }
       case 'str': return text(arg(0)); case 'int': { const v = arg(0); const n = typeof v === 'string' && /^-?\d+$/.test(v) ? Number(v) : typeof v === 'number' ? v : NaN; return Number.isSafeInteger(n) ? n : null; }
       case 'abs': return Math.abs(integer(0)); case 'min': case 'max': { const values = a.length === 1 && Array.isArray(a[0]) ? a[0] : a; if (!values.length) throw new SproutError('Supply at least one integer.'); return values.map(numeric).reduce((x, y) => name === 'min' ? Math.min(x, y) : Math.max(x, y)); }
