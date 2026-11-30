@@ -1,7 +1,7 @@
 import { boot } from './boot';
 import { perfHook } from './perf-meter';
 import * as THREE from 'three';
-import { CROPS as SIM_CROPS } from '@tendril/sim/src/index.ts';
+import { CROPS as SIM_CROPS, plotPrice } from '@tendril/sim/src/index.ts';
 import { AssetLoader, disposeModels, type AssetModel, type AssetStatus } from './asset-loader';
 import type { Snapshot } from './sim-types';
 import { fallbackModel } from './fallback-models';
@@ -105,8 +105,8 @@ export class FarmView {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.light = new FarmLight(this.scene, this.renderer, { shadows: !this.lite });
     this.light.setShadows(this.plan.shadows);
-    this.island = new FarmIsland(this.scene);
     this.loader = new AssetLoader(this.assetsChanged);
+    this.island = new FarmIsland(this.scene, (name) => this.loader.models.get(name) ?? this.fallback(name));
     this.world = new FarmWorld(this.scene, (name) => this.loader.models.get(name) ?? this.fallback(name));
     this.fx = new FarmFx(this.scene);
     this.fx.fireflies = !this.lite;
@@ -236,6 +236,7 @@ export class FarmView {
     this.canvas.dataset.modelsErrors = status.errors.join('; ');
     this.canvas.dataset.modelsAssets = JSON.stringify([...this.loader.models.keys()].sort());
     this.world.invalidate();
+    this.island?.refreshModels();
     if (this.latest) this.renderWorld(performance.now() / 1000); // swap placeholders for the GLBs before anyone reads the batches
     this.light.markShadowDirty();
     this.requestRender();
@@ -264,10 +265,12 @@ export class FarmView {
     this.syncDay(snapshot, scrub);
     if (snapshot.weather !== this.weather) { this.weather = snapshot.weather; this.light.setWeather(snapshot.weather); }
     this.world.setSnapshot(snapshot);
+    if (scrub) this.world.wear.reset();
+    if (this.world.wear.stepBots(snapshot.bots, !scrub && tickDelta <= 40)) this.world.invalidate();
     const bounds = this.world.bounds;
     this.rig.setBounds(bounds);
     const key = `${bounds ? `${bounds.x0},${bounds.x1},${bounds.z0},${bounds.z1}` : '-'}|${this.world.tileCount}`;
-    if (key !== this.islandKey) { this.islandKey = key; this.island.update(bounds); this.light.setFarm(bounds); this.light.markShadowDirty(); }
+    if (key !== this.islandKey) { this.islandKey = key; const own = this.world.ownership(); this.island.update(bounds, own, plotPrice(own.count)); this.light.setFarm(bounds); this.light.markShadowDirty(); }
     if (this.market && !this.stallPlaced && this.world.tileAt(0, 0)) { this.market.setStallAt(1, 0); this.stallPlaced = true; }
     this.drones.setBots(snapshot.bots, tickDelta);
     if (this.selectedBot !== null && this.selectedBot >= snapshot.bots.length) this.selectedBot = null;
@@ -585,7 +588,7 @@ export class FarmView {
     this.rig.update(dt);
     const focus = this.rig.target;
     this.light.update(dt, focus, this.rig.distance);
-    this.island.setDistance(this.rig.distance);
+    this.island.faceCamera(this.camera.position.x, this.camera.position.z);
     this.renderWorld(time);
     this.drones.update(dt, time, this.light.glow, droneViewScale(this.tilePx));
     this.fx.update(dt, time, focus, this.light.glow, droneViewScale(this.tilePx));

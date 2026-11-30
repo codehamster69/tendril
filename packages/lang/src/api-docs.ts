@@ -341,6 +341,26 @@ export const API_DOCS: Record<string, ApiDoc> = {
     rules: ['Takes a position record like `barn` or `position()`, or `x, y`. Walks east or west first, then north or south, 2 ticks per tile.', 'Returns `true` on arrival, and `false` if a step is refused, for example by walking onto land you don\'t own. It stops where it is blocked.'],
     demo: 'say go_to(3, 2)\nsay position()\ngo_to barn\nsay position()\nsay "off the farm:", go_to(-5, 0)',
   },
+  post: {
+    rules: ['Puts a job on the board every bot shares. `kind` is any text you choose, such as "water"; `pos` is a position like `position()` or a tile from `tiles()`.', 'The same kind and position is only on the board once, and the board holds 200 jobs; a post past that does nothing. It costs nothing and takes no time.', 'Jobs live in `shared`, so they are not saved with the farm. Jobs are listed under `shared._jobs`.'],
+    demo: 'if my_id() == 0:\n    post "water", position()\n    post "water", {x: 2, y: 1}\n    say "posted two jobs"',
+    world: 'start',
+  },
+  take: {
+    rules: ['Claims the oldest waiting job of that kind and returns its position, or none when there is none. The job leaves the board, so no other bot gets it.', 'Bots act in id order every tick, so who gets which job is the same on every run. It costs nothing; walking there and doing the work is up to you.'],
+    demo: 'if my_id() == 0:\n    post "water", {x: 1, y: 0}\n    job = take("water")\n    say "took", job\n    say "next:", take("water")',
+    world: 'start',
+  },
+  mark: {
+    rules: ['Draws a label on tile (x, y) of the farm view, for debugging. `text` can be any value.', 'It costs nothing, takes no time, is never written to the action log and cannot change the farm. The farm view clears the marks each time your program passes it again.'],
+    demo: 'mark 2, 1, "dry"\nmark 3, 1, "bot {my_id()} was here"\nsay "marked"',
+    world: 'start',
+  },
+  draw_path: {
+    rules: ['Draws a line through a list of positions on the farm view, for debugging. At most 200 points are drawn.', 'It costs nothing, takes no time, is never written to the action log and cannot change the farm.'],
+    demo: 'route = [barn, {x: 2, y: 0}, {x: 2, y: 3}]\ndraw_path route\nsay "drawn"',
+    world: 'start',
+  },
   say: {
     rules: ['Writes one line to the console, with the bot and tick it came from. Values are joined by spaces; text in quotes can embed values with `{}` like `"coins: {coins()}"`.', 'It costs nothing and takes no time.'],
     demo: 'say "I have", coins(), "coins"\nsay "bot {my_id()} at {position()}"',
@@ -425,5 +445,8 @@ export const KEYWORD_DOCS: Record<string, string> = {
   every: 'tend every tile:\n    when empty: till',
   unless: 'tend every tile:\n    when empty: plant carrot unless tired, else wheat',
   region: 'tend region 0, 0 to 3, 3:\n    when empty: till',
+  crew: 'crew pickers, 1 bot:\n    repeat forever:\n        say "picking"\n        wait 100\nrest:\n    say "bot {my_id()} is in the rest crew"',
+  zone: 'zone beds = region 0, 0 to 3, 3\ntend zone beds:\n    when empty: till',
+  rest: 'crew pickers, 1 bot:\n    say "picker"\nrest:\n    say "everyone else"',
   global: 'count = 0\ndefine bump():\n    global count\n    count = count + 1\nbump()\nsay count',
 };

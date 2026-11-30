@@ -8,6 +8,7 @@ import { board, challengeInfo, createDuel, entryReplay, entrySource, entrySummar
 import type { AuthorKind, Medal } from './arena.ts';
 import { createFarm, dailyInfo, getFarm, getReplay, isValidDate, leaderboard, reserveAttempt, utcDate, verifyChunk, wakeFarm } from './game.ts';
 import type { Board } from './game.ts';
+import { CLIENT_FUNNEL_EVENTS, countFunnel, funnelStats, isFunnelEvent } from './funnel.ts';
 import { badgeFor, follow, setPinned, getLayout, setLayout, listFollowing, playerPage, ratingBadgeFor, statsCardFor, unfollow } from './players.ts';
 import { handleShare } from './share.ts';
 import { handleDailyPages } from './daily-pages.ts';
@@ -177,6 +178,7 @@ function createInnerApp(options: AppOptions): (request: Request) => Promise<Resp
         // No strict query check here: GitHub owns these parameters and adds new ones over time (error_uri, iss, ...).
         // Only `code`, `state` and `error` are read; `state` is what protects this route.
         const result = await finishGithub(ctx, request, url);
+        if (mode === 'normal') await countFunnel(db, 'sign_in', now());
         if (result.kind === 'desktop') {
           headers.set('Content-Type', 'text/html; charset=utf-8');
           headers.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
@@ -266,9 +268,21 @@ function createInnerApp(options: AppOptions): (request: Request) => Promise<Resp
         rejectQuery(url);
         return json(await duelCounts(db));
       }
+      if (route === '/stats/funnel' && method === 'GET') {
+        rejectQuery(url);
+        return json(await funnelStats(db, now()));
+      }
       if (route === '/stats' && method === 'GET') {
         rejectQuery(url);
         return json(await stats(db));
+      }
+      // M1: a browser reports that a page was opened or a program was run. Only two whitelisted names, a number is all that is kept.
+      if (route === '/funnel' && method === 'POST') {
+        rejectQuery(url);
+        const body = objectWithKeys(await readJson(request), ['event'], 422);
+        if (!isFunnelEvent(body.event) || !CLIENT_FUNNEL_EVENTS.includes(body.event)) throw new HttpError(422, 'Unknown event');
+        if (mode === 'normal') await countFunnel(db, body.event, now());
+        return empty(204);
       }
 
       // ---- daily challenge ----
@@ -291,7 +305,9 @@ function createInnerApp(options: AppOptions): (request: Request) => Promise<Resp
         if (!isValidDate(body.date)) throw new HttpError(422, 'Invalid date');
         if (!Number.isInteger(body.rulesVersion)) throw new HttpError(409, 'Rules version mismatch');
         const actions = validateActions(body.actions, 0, DAILY_TICKS);
-        return json(await legacySubmit(db, identity.userId, body.date, actions, now(), options.setupVersion, body.rulesVersion as number, salt));
+        const legacy = await legacySubmit(db, identity.userId, body.date, actions, now(), options.setupVersion, body.rulesVersion as number, salt);
+        if (mode === 'normal') await countFunnel(db, 'daily_submit', now());
+        return json(legacy);
       }
 
       // ---- arena: challenges, entries, duels ----
@@ -312,6 +328,7 @@ function createInnerApp(options: AppOptions): (request: Request) => Promise<Resp
           const limits = KIND_LIMITS[challenge.kind];
           const actions = validateActions(input.actions, 0, challenge.ticks, limits.maxActions);
           const result = await submitEntry(db, identity.userId, challenge, input, actions, now(), { verify: options.verifySource });
+          if (mode === 'normal' && (challenge.kind === 'daily' || challenge.kind === 'season')) await countFunnel(db, 'daily_submit', now());
           if (mode !== 'normal' && result.improved) await dropReplaysOutsideTop(db, challenge.id, result.entryId); // lean and tighter: only top entries keep a log
           return json(result);
         }
