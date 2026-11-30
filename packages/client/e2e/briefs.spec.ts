@@ -65,6 +65,8 @@ for (const [label, size] of [['desktop', { width: 1440, height: 900 }], ['phone'
     await expect(card.locator('dt', { hasText: 'Length' })).toBeVisible();
     await expect(card).toContainText('2 hidden farms when the day closes');
     await expect(card.locator('#btn-start-another')).toBeVisible();
+    await expect(card.locator('dt', { hasText: 'Beat this' })).toBeVisible();
+    await expect(card.locator('.start-target')).toContainText('% of the quotas filled is par');
     await shot(page, `${label}-start-card`);
 
     const result = await startAndFinish(page);
@@ -74,6 +76,7 @@ for (const [label, size] of [['desktop', { width: 1440, height: 900 }], ['phone'
     await expect(result.locator('.rs-final')).toHaveAttribute('data-state', 'provisional');
     await expect(result.locator('.rs-final')).toContainText('Provisional until the day closes');
     await expect(result.locator('.rs-final')).toContainText('2 hidden farms');
+    await expect(result.locator('.rs-target')).toContainText('Target to beat: 10.0% of the quotas filled. You scored');
     await expect.poll(() => posts).toBe(1);
     await expect(result.locator('.rs-medal').first()).toContainText('Festival');
     await shot(page, `${label}-result-provisional`);
