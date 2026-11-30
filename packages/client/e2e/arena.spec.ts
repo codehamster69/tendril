@@ -41,7 +41,6 @@ test.beforeEach(async ({ context, page }) => {
 async function open(page: Page, url: string): Promise<void> { await page.goto(url); await ready(page); }
 /** Open Settings, where the "publish my program" and "a model wrote this" choices live now. */
 async function settingsView(page: Page): Promise<void> { await menu(page, 'settings'); await expect(page.locator('#settings-panel')).toBeVisible(); }
-async function closeSettings(page: Page): Promise<void> { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await expect(page.locator('#menu-overlay')).toBeHidden(); }
 /** Play the day through to sunset; resolves with the result card. */
 async function sunset(page: Page) {
   await expect(page.locator('#tp-sunset')).toBeEnabled();
@@ -116,7 +115,6 @@ test('signed in: the program goes with the run, the tick box publishes it, and t
   await settingsView(page);
   await expect(page.locator('#publish-source')).not.toBeChecked();
   await page.check('#publish-source');
-  await closeSettings(page);
   const card = await sunset(page);
   await expect(card.locator('.rs-note')).toContainText('Your program is 112 tokens', { timeout: 15_000 });
   await expect(card.locator('.rs-medal').nth(2)).toContainText('3rd'); // Brevity rank 3
@@ -136,7 +134,6 @@ test('signed in: ticking "a model wrote this" sends the model name with a publis
   await expect(page.locator('#model-name')).toBeHidden();
   await page.check('#model-entry');
   await page.fill('#model-name', 'my-model-1');
-  await closeSettings(page);
   await sunset(page);
   await expect.poll(() => submitted.length, { timeout: 15_000 }).toBe(1);
   expect(submitted[0]).toMatchObject({ authorKind: 'model', model: 'my-model-1', sourcePublic: true });
