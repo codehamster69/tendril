@@ -52,7 +52,7 @@ it('dry run: stubbed model reply, no API key, no network, nothing submitted', as
   expect(out).toMatch(/tendril submit --model "dry-run-stub"/);
   await expect(node('--model', 'x')).rejects.toThrow(/ANTHROPIC_API_KEY/); // a live run without a key says so plainly
   await expect(node('--dry-run', '--attempts', '99')).rejects.toThrow(/--attempts is 1..10/);
-});
+}, 60_000); // three child node processes: slow on Windows runners
 
 it('gives the model the language docs and the challenge, and feeds errors back', async () => {
   const c = offlineChallenge('2026-12-01');
