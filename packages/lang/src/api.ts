@@ -4,11 +4,11 @@ export interface ApiEntry {
   name: string; kind: 'action' | 'farm' | 'query' | 'utility' | 'constant' | 'keyword';
   signature: string; doc: string; ticks: number | 'n'; example: string; feature: string;
 }
-export const KEYWORDS = 'if elif else while repeat forever times for each in from to step define def return break continue pass stop and or not is true false none set global tend when every unless region'.split(' ');
+export const KEYWORDS = 'if elif else while repeat forever times for each in from to step define def return break continue pass stop and or not is true false none set global tend when every unless region crew zone rest'.split(' ');
 export const CONSTANTS = 'north east south west carrot wheat clover pumpkin berry apple honey compost hive composter silo satchel barn all shared'.split(' ');
 /** Actions and statement helpers are written as commands (`move east`), so the reference shows that form first. */
 const command = (name: string, args: string): string => (args === '' ? name : `${name} ${args}`);
-const COMMAND_UTILITIES = ['go_to', 'say', 'print', 'append', 'insert', 'remove'];
+const COMMAND_UTILITIES = ['go_to', 'say', 'print', 'append', 'insert', 'remove', 'post', 'mark', 'draw_path'];
 const actions: [string, keyof typeof OP, string, string, string][] = [
   ['move', 'move', 'direction', 'Move one tile on owned land; returns true on success.', 'move east'],
   ['till', 'till', '', 'Prepare an empty tile for planting. The barn and buildings cannot be tilled.', 'till'],
@@ -74,6 +74,18 @@ const utilities: [string, string, string, string][] = [
 ];
 for (const [name, args, doc, example] of utilities) API.push({ name, kind: 'utility', signature: COMMAND_UTILITIES.includes(name) ? command(name, args) : `${name}(${args})`, doc, ticks: name === 'go_to' ? 'n' : 0, example, feature: name === 'go_to' || name === 'say' || name === 'print' ? 'commands' : 'utilities' });
 for (const name of CONSTANTS.filter((n) => n !== 'compost')) API.push({ name, kind: 'constant', signature: name, doc: name === 'shared' ? 'One record visible to every bot. Not stored in the farm checkpoint.' : name === 'barn' ? 'The position {x: 0, y: 0}.' : `The name ${name}.`, ticks: 0, example: name === 'shared' ? 'shared.ready = true' : `say ${name}`, feature: name === 'shared' ? 'crew' : 'commands' });
+/**
+ * Words added after the language shipped (crews, the job board, marks). A program may already use one of these names for its own
+ * variable or function, so they are not reserved: assigning or defining one of them still works and wins over the built-in.
+ */
+export const SOFT_NAMES: ReadonlySet<string> = new Set(['post', 'take', 'mark', 'draw_path']);
+const added: [string, string, string, string, string][] = [
+  ['post', 'post kind, pos', 'Put a job on the shared board, for another bot to take. `pos` is a position. Does nothing when the same job is already waiting or the board holds 200 jobs.', 'post "water", position()', 'jobs'],
+  ['take', 'take(kind)', 'Claim the oldest waiting job of that kind and return its position, or none. Bots act in id order, so the result is the same every run.', 'job = take("water")', 'jobs'],
+  ['mark', 'mark x, y, text', 'Draw a label on the farm tile (x, y) for debugging. It takes no time, is never logged and does not affect the farm.', 'mark 2, 1, "dry"', 'marks'],
+  ['draw_path', 'draw_path list', 'Draw a line through a list of positions on the farm for debugging. It takes no time, is never logged and does not affect the farm.', 'route = [barn, {x: 2, y: 1}]\ndraw_path route', 'marks'],
+];
+for (const [name, signature, doc, example, feature] of added) API.push({ name, kind: 'utility', signature, doc, ticks: 0, example, feature });
 export function monarchTokens(): object {
   return { keywords: KEYWORDS, constants: CONSTANTS, builtins: API.filter((a) => a.kind !== 'constant').map((a) => a.name), tokenizer: { root: [
     [/#.*$/, 'comment'], [/"([^"\\]|\\.)*"|'([^'\\]|\\.)*'/, 'string'], [/\d[\d_]*/, 'number'],
