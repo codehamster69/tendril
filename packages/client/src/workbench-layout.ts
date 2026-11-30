@@ -1,6 +1,6 @@
 // Workbench layout: the panel table, the four presets as plain trees, and the saved-layout rules. No DOM and no dockview here, so it is unit tested.
 
-export type PanelId = 'farm' | 'code' | 'console' | 'debugger' | 'reference' | 'orders' | 'inspector' | 'bots' | 'market' | 'map' | 'settings';
+export type PanelId = 'farm' | 'code' | 'console' | 'debugger' | 'reference' | 'orders' | 'inspector' | 'bots' | 'map' | 'settings';
 
 export interface PanelInfo { id: PanelId; title: string; /** Ctrl+<n> focuses it. */ key?: number; /** The farm and the code cannot be closed: the game is not playable without them. */ pinned?: boolean }
 
@@ -13,7 +13,6 @@ export const PANELS: readonly PanelInfo[] = [
   { id: 'reference', title: 'Reference', key: 6 },
   { id: 'bots', title: 'Bots', key: 7 },
   { id: 'inspector', title: 'Inspector', key: 8 },
-  { id: 'market', title: 'Market', key: 9 },
   { id: 'map', title: 'Map' },
   { id: 'settings', title: 'Settings' },
 ];
@@ -29,7 +28,7 @@ const S = (split: 'row' | 'col', children: Node[], sizes: number[]): Node => ({ 
 
 export type PresetId = 'farm' | 'code' | 'debug' | 'wide';
 export const PRESETS: Record<PresetId, { label: string; tree: () => Node }> = {
-  farm: { label: 'Farm first', tree: () => S('row', [S('col', [G(['farm']), G(['console', 'debugger'], 'console')], [3, 1.2]), S('col', [G(['code', 'settings'], 'code'), G(['orders', 'reference', 'bots', 'inspector', 'market', 'map'], 'orders')], [3, 1.3])], [1.25, 1]) },
+  farm: { label: 'Farm first', tree: () => S('row', [S('col', [G(['farm']), G(['console', 'debugger'], 'console')], [3, 1.2]), S('col', [G(['code', 'settings'], 'code'), G(['orders', 'reference', 'bots', 'inspector', 'map'], 'orders')], [3, 1.3])], [1.25, 1]) },
   code: { label: 'Code first', tree: () => S('row', [G(['code', 'settings'], 'code'), S('col', [G(['farm']), G(['console', 'orders', 'reference', 'debugger'], 'console')], [1.1, 1])], [1.5, 1]) },
   debug: { label: 'Debugging', tree: () => S('row', [S('col', [G(['code']), G(['console'])], [2.4, 1]), S('col', [G(['farm']), G(['debugger', 'inspector'], 'debugger'), G(['bots'])], [1.3, 1.3, 0.7])], [1.3, 1]) },
   wide: { label: 'Wide screen', tree: () => S('row', [G(['reference', 'orders'], 'orders'), G(['farm']), S('col', [G(['code']), G(['console', 'debugger'], 'console')], [2.2, 1])], [0.7, 1.4, 1.2]) },
@@ -103,7 +102,7 @@ export function decodeLayout(raw: string | null): Saved | null {
 export const PHONE_MAX = 759; // below 760px wide there is no docking
 export const isPhone = (width: number): boolean => width <= PHONE_MAX;
 /** The tabs shown on the phone's bottom row, in order. The farm is always the top half, so it is not a tab. */
-export const PHONE_TABS: readonly PanelId[] = ['code', 'console', 'orders', 'bots', 'inspector', 'market', 'map', 'debugger', 'reference', 'settings'];
+export const PHONE_TABS: readonly PanelId[] = ['code', 'console', 'orders', 'bots', 'inspector', 'map', 'debugger', 'reference', 'settings'];
 export const PHONE_TAB_KEY = 'tendril.workbench.phone-tab';
 export const PHONE_SPLIT_KEY = 'tendril.workbench.phone-split';
 export const clampSplit = (fraction: number): number => Math.round(Math.min(0.7, Math.max(0.2, Number.isFinite(fraction) ? fraction : 0.4)) * 1000) / 1000;

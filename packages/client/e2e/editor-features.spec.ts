@@ -86,3 +86,26 @@ test('completion hides crops you have not researched, and shows the signature wh
   await type('x = 3');
   await expect(help).toHaveCount(0);
 });
+
+test('See full program shows the plain code behind tend rules, and only when rules are used', async ({ page }) => {
+  await sandbox(page);
+  const button = page.locator('#btn-full-program');
+  await setSource(page, 'move east\ntill\n');
+  await expect(button).toBeHidden();
+  await setSource(page, 'tend every tile:\n    when ripe: harvest\n    when empty: plant carrot\n');
+  await expect(button).toBeVisible();
+  await button.click();
+  const code = page.locator('.pk-dialog pre');
+  await expect(code).toContainText('go_to');
+  await expect(code).toContainText('harvest');
+  await page.locator('.pk-dialog').getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('.pk-dialog')).toHaveCount(0);
+});
+
+test('lesson 1 starts from a tend program', async ({ page }) => {
+  await page.goto('/?mode=campaign&lesson=lesson-1');
+  await ready(page);
+  const source = await page.evaluate(() => window.tendril!.editor.getSource());
+  expect(source).toContain('tend every tile:');
+  await expect(page.locator('#btn-full-program')).toBeVisible();
+});

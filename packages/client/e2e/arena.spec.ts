@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { ready, menu } from './game';
-import { dailyNumber, dailySeed, DAILY_PAR, BASE_RULES_VERSION, RULES_VERSION, baseMarket, marketActive, daysUntilMarket } from '@tendril/sim/src/index.ts';
+import { dailyNumber, dailySeed, DAILY_PAR, BASE_RULES_VERSION, RULES_VERSION, baseMarket, marketActive, daysUntilMarket, MARKET_SCHEDULED } from '@tendril/sim/src/index.ts';
 
 const date = new Date().toISOString().slice(0, 10);
 const challenge = {
@@ -76,7 +76,7 @@ test('signed out: run to end shows the result and copies the share text', async 
   expect(lines[10]).toBe('tendril.hokora.xyz');
 });
 
-test('the daily shows the market countdown before 8 Dec and the day\'s prices from then on', async ({ page }) => {
+test('the daily shows no market while it is postponed (the countdown once scheduled) and the day\'s prices from then on', async ({ page }) => {
   await mock(page, false);
   if (marketActive(date)) {
     const b = baseMarket(); b.m[1] = 1500; b.p[1] = 300;
@@ -91,6 +91,8 @@ test('the daily shows the market countdown before 8 Dec and the day\'s prices fr
     await expect(market.locator('tbody tr').first()).toContainText('3.00');
     await expect(market.locator('tbody tr').first()).toContainText('+50%');
     await expect(market).toContainText('Orders always pay the base price');
+  } else if (!MARKET_SCHEDULED) {
+    await expect(market).toHaveCount(0); // postponed: no countdown
   } else {
     const n = daysUntilMarket(date);
     await expect(market).toHaveText(n === 1 ? 'Market opens tomorrow' : `Market opens in ${n} days`);

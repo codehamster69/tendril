@@ -17,8 +17,8 @@ const pinned = (id: PanelId): boolean => !!PANELS.find((p) => p.id === id)?.pinn
 /** Panels stack next to the first open panel of their own kind; otherwise they get a home below a fixed anchor. */
 const COMPANIONS: Partial<Record<PanelId, PanelId[]>> = {
   console: ['debugger'], debugger: ['console'], settings: ['code'],
-  orders: ['reference', 'bots', 'inspector', 'market', 'map'], reference: ['orders', 'bots', 'inspector', 'market', 'map'], bots: ['orders', 'inspector', 'reference', 'market', 'map'],
-  inspector: ['bots', 'orders', 'reference', 'market', 'map'], market: ['orders', 'bots', 'inspector', 'reference', 'map'], map: ['market', 'orders', 'bots', 'inspector', 'reference'],
+  orders: ['reference', 'bots', 'inspector', 'map'], reference: ['orders', 'bots', 'inspector', 'map'], bots: ['orders', 'inspector', 'reference', 'map'],
+  inspector: ['bots', 'orders', 'reference', 'map'], map: ['orders', 'bots', 'inspector', 'reference'],
 };
 const ANCHOR: Partial<Record<PanelId, { ref: PanelId; dir: 'below' | 'right' }>> = { console: { ref: 'farm', dir: 'below' }, debugger: { ref: 'farm', dir: 'below' } };
 

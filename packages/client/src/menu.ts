@@ -83,7 +83,6 @@ export function mountMenu(ctx: MenuContext): MenuApi {
   const tool = (id: string, label: string, hint: string, run: () => void): HTMLButtonElement => { const b = action(id, label, hint, run); toolsGrid.append(b); return b; };
   tool('progression', 'Achievements', 'Goals you have earned', () => ctx.openPanel('orders'));
   tool('arena', 'Arena & lessons', 'Daily result, submit, lessons', () => panels.open('Arena & lessons', decks('lesson-card'), { wide: true }));
-  tool('market', 'Market', 'Shared market prices', () => ctx.openPanel('market'));
   tool('debugger', 'Debugger', 'Variables and breakpoints', () => ctx.openPanel('debugger'));
   tool('reference', 'Reference', 'Every Sprout command', () => ctx.openPanel('reference'));
   tool('account', 'Account', 'Sign in or out', () => byId('btn-account')?.click());
