@@ -40,14 +40,11 @@ jobs:
       # Fails if the first-load scripts grow past packages/client/perf-budget.json.
       - run: pnpm --filter @tendril/client size
 
-  e2e:
-    name: Playwright shard ${{ matrix.shard }}/4
+  # Builds the client once; every Playwright shard serves this build instead of making its own.
+  e2e-build:
+    name: Build for Playwright
     runs-on: ubuntu-22.04
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
+    timeout-minutes: 15
     env:
       CI: 'true'
     steps:
@@ -58,6 +55,37 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm assets:copy
+      - run: pnpm --filter @tendril/client exec vite build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-dist
+          path: packages/client/dist
+          retention-days: 1
+
+  e2e:
+    name: Playwright shard ${{ matrix.shard }}/8
+    needs: [e2e-build]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-dist
+          path: packages/client/dist
       - name: Cache Chromium
         id: pw-cache
         uses: actions/cache@v4
@@ -70,7 +98,9 @@ jobs:
         run: pnpm --filter @tendril/client exec playwright install-deps chromium
       # Each shard gets its own 2-core runner and still runs one worker, so timing specs stay fair.
       # No retries: a pass that needs a second try is a fail (brain/DECISIONS.md D-002).
-      - run: pnpm test:e2e --shard=${{ matrix.shard }}/4
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/8
+        env:
+          PW_PREBUILT: '1'
 
   # Keeps the single "Playwright" check name that branch protection and auto-merge wait for.
   e2e-done:
