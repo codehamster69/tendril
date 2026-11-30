@@ -55,14 +55,14 @@ describe('docs constants match the engine', () => {
   });
 
   it('the docs page prints from the module, not from literals', () => {
-    const mdx = read('../../site/src/pages/docs/rating.mdx');
+    const mdx = read('../../site/src/pages/docs/competing.mdx');
     expect(mdx).toContain("from '../../data/rating-rules'");
     for (const k of ['START_RATING', 'SEASON_WEIGHT', 'MIN_FIELD', 'DAILY_CAP', 'SEASON_CAP', 'FULL_WEIGHT_FIELD', 'ESTABLISHED_FIELD_MIN', 'PLACEMENT_MULTIPLIERS']) {
       expect(mdx).toContain(`R.${k}`);
     }
     expect(mdx).toContain('<TierTable');
     expect(mdx).toContain('packages/rating');
-    expect(read('../../site/src/data/nav.ts')).toContain("'/docs/rating/'");
+    expect(read('../../site/src/data/nav.ts')).toContain("'/docs/competing/'");
   });
 });
 

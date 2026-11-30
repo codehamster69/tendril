@@ -2,7 +2,7 @@ import { boot } from './boot';
 import { Compartment, EditorState, RangeSetBuilder, StateEffect, StateField, Prec, type Extension } from '@codemirror/state';
 import {
   EditorView, Decoration, GutterMarker, gutter, lineNumbers, keymap, drawSelection, highlightActiveLine, highlightActiveLineGutter,
-  hoverTooltip, gutterLineClass, WidgetType, rectangularSelection, crosshairCursor, type DecorationSet,
+  hoverTooltip, showTooltip, type Tooltip, gutterLineClass, WidgetType, rectangularSelection, crosshairCursor, type DecorationSet,
 } from '@codemirror/view';
 import { addCursorAbove, addCursorBelow, defaultKeymap, history, historyKeymap, indentWithTab, insertNewlineAndIndent } from '@codemirror/commands';
 import {
@@ -22,6 +22,7 @@ import orders from '../../lang/examples/orders.sprout?raw';
 import daily from '../../lang/examples/daily.sprout?raw';
 import { BOT_PALETTE, botColour } from './bot-colours';
 import { editorTheme } from './editor-theme';
+import { callContext, isUnlocked, parseSignature, RESEARCH_TARGETS } from './editor-assist';
 import { loadPrefs, savePrefs, type EditorPrefs } from './editor-prefs';
 import { RunTicks, hotLines, type LogRow } from './editor-ticks';
 import { suggestFix, userNames } from './editor-fix';
@@ -40,6 +41,8 @@ export const DEFAULT_SCRIPT = starter;
 export const BOT_COLORS: readonly string[] = BOT_PALETTE;
 
 let allowedFeatures: ReadonlySet<string> | null = null;
+/** Research bits of the farm now running; crops and buildings not yet researched stay out of the suggestions. */
+let unlockMask: number | null = null;
 
 const WORD_KEYWORDS = new Set(KEYWORDS);
 const WORD_CONSTANTS = new Set(CONSTANTS);
@@ -116,7 +119,9 @@ function docNode(signature: string, ticks: number | 'n', doc: string, example: s
 function sproutCompletions(ctx: CompletionContext) {
   const word = ctx.matchBefore(/[A-Za-z_]\w*/);
   if (!word && !ctx.explicit) return null;
-  const options: Completion[] = visible().map((e) => ({
+  const call = callContext(ctx.state.doc.lineAt(ctx.pos).text, ctx.pos - ctx.state.doc.lineAt(ctx.pos).from - (word ? word.to - word.from : 0));
+  const showLocked = !!call && RESEARCH_TARGETS.has(call.name);
+  const options: Completion[] = visible().filter((e) => showLocked || e.kind !== 'constant' || isUnlocked(e.name, unlockMask)).map((e) => ({
     label: e.name, type: completionType(e.kind), detail: `${e.signature} · ${cost(e.ticks)}`, info: () => docNode(e.signature, e.ticks, e.doc, e.example),
   }));
   for (const [label, body, feature] of SNIPPETS) {
@@ -136,6 +141,41 @@ const hover = hoverTooltip((view, pos) => {
   return { pos: w.from, end: w.to, above: true, create: () => ({ dom: docNode(e.signature, e.ticks, e.doc, e.example) }) };
 }, { hoverTime: 250 });
 
+/** Signature help: while the cursor is inside a call, a small card shows its signature with the current argument in bold. */
+const signatureHelp = StateField.define<Tooltip | null>({
+  create: () => null,
+  update(value, tr) {
+    if (!tr.docChanged && !tr.selection) return value;
+    const head = tr.state.selection.main.head;
+    const line = tr.state.doc.lineAt(head);
+    const call = callContext(line.text, head - line.from);
+    const e = call && API.find((x) => x.name === call.name && x.kind !== 'constant' && x.kind !== 'keyword');
+    if (!call || !e) return null;
+    const { params } = parseSignature(e.signature);
+    if (!params.length) return null;
+    return {
+      pos: head, above: false, strictSide: true,
+      create: () => {
+        const dom = document.createElement('div');
+        dom.className = 'cm-sprout-sighelp';
+        dom.setAttribute('role', 'status');
+        const at = Math.min(call.arg, params.length - 1);
+        dom.append(`${e.name} `);
+        params.forEach((p, i) => {
+          const span = document.createElement(i === at ? 'strong' : 'span');
+          span.textContent = p + (i < params.length - 1 ? ', ' : '');
+          dom.append(span);
+        });
+        const note = document.createElement('em');
+        note.textContent = ` · ${cost(e.ticks)}`;
+        dom.append(note);
+        return { dom };
+      },
+    };
+  },
+  provide: (f) => showTooltip.from(f),
+});
+
 /** Colour used when the caller supplies none: the bot's own colour, the same one its drone ring wears. */
 export type BotColorFn = (bot: number) => string;
 const defaultBotColor: BotColorFn = botColour;
@@ -153,6 +193,8 @@ export interface Editor {
   /** Feed the run's action log and line heat; the tick column shows what each line spent. `null` clears it. */
   showRunLog(log: readonly LogRow[] | null, heat?: readonly (readonly [number, number])[]): void;
   setFeatures(features: ReadonlySet<string> | null): void;
+  /** The farm's research mask; completions then leave out crops and buildings you have not researched. `null` shows all. */
+  setUnlocks(mask: number | null): void;
   /** Move the cursor to a line and scroll it into view. `focus: false` leaves keyboard focus where it was. */
   revealLine(line: number, opts?: { focus?: boolean }): void;
   /** Highlight one bot's running line more strongly (null clears it). Re-applies the last marks at once. */
@@ -481,7 +523,7 @@ export function createEditor(container: HTMLElement, storageKey: string, fallbac
     history(), tabC.of(tabExt()),
     sproutLanguage, sproutIndent, bracketMatching(), closeBrackets(),
     autocompletion({ override: [sproutCompletions], icons: false }),
-    search({ top: true }), highlightSelectionMatches(), hover,
+    search({ top: true }), highlightSelectionMatches(), hover, signatureHelp,
     EditorView.lineWrapping,
     EditorView.contentAttributes.of({ 'aria-label': 'Sprout program for your farm bots' }),
     Prec.highest(keymap.of([
@@ -575,6 +617,7 @@ export function createEditor(container: HTMLElement, storageKey: string, fallbac
       view.dispatch({ effects: setTicks.of(runTicks.feed(view.state.doc.toString(), log, heat)) });
     },
     setFeatures(f) { allowedFeatures = f; },
+    setUnlocks(mask) { unlockMask = mask; },
     revealLine(line, opts) {
       const pos = view.state.doc.line(clampLine(line)).from;
       view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) });

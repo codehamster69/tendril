@@ -117,6 +117,7 @@ test('initial app scene is a deterministic paused sandbox, not a blank canvas', 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.route('**/_vercel/**', (route) => route.fulfill({ status: 204 })); // the preview server has no Vercel analytics script
   // Expected absence, without browser-generated 404 diagnostics obscuring JS errors.
   await page.route('**/models/manifest.json', (route) => route.fulfill({ status: 204 }));
   await page.goto('/?mode=sandbox');
@@ -145,6 +146,7 @@ test('missing manifest is quiet; overlays use the full percentage range and actu
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.route('**/_vercel/**', (route) => route.fulfill({ status: 204 })); // the preview server has no Vercel analytics script
   // Exercise Vite's actual missing-public-file behavior (HTML SPA fallback).
   await page.route('**/__view/models/manifest.json', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html></html>' }));
   await harness(page);
@@ -368,6 +370,7 @@ test('rules v3 content renders: perennials, buildings, honey and carried items, 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.route('**/_vercel/**', (route) => route.fulfill({ status: 204 })); // the preview server has no Vercel analytics script
   const snapshot = fixture();
   const at = (x: number, y: number) => snapshot.tiles.find((tile) => tile.x === x && tile.y === y)!;
   Object.assign(at(2, 1), { tilled: 1, crop: 5, stage: 3 });   // berry bush, ripe
