@@ -41,9 +41,13 @@ jobs:
       - run: pnpm --filter @tendril/client size
 
   e2e:
-    name: Playwright
+    name: Playwright shard ${{ matrix.shard }}/4
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       CI: 'true'
     steps:
@@ -54,13 +58,34 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @tendril/client exec playwright install --with-deps chromium
+      - name: Cache Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @tendril/client exec playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @tendril/client exec playwright install-deps chromium
+      # Each shard gets its own 2-core runner and still runs one worker, so timing specs stay fair.
       # No retries: a pass that needs a second try is a fail (brain/DECISIONS.md D-002).
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/4
+
+  # Keeps the single "Playwright" check name that branch protection and auto-merge wait for.
+  e2e-done:
+    name: Playwright
+    needs: [e2e]
+    if: always()
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          test "${{ needs.e2e.result }}" = success || { echo "Playwright shards: ${{ needs.e2e.result }}"; exit 1; }
 
   auto-merge:
     name: Merge safe dependency updates
-    needs: [gate, e2e]
+    needs: [gate, e2e-done]
     if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
     runs-on: ubuntu-22.04
     timeout-minutes: 5
