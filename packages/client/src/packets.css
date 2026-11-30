@@ -33,3 +33,5 @@
 /* The first-run tour card gets a third button; let the row wrap instead of squeezing the labels. */
 .fr-card .fr-actions { flex-wrap: wrap; }
 .fr-card .fr-actions .hk-button { white-space: nowrap; }
+.pk-code { margin: 0; padding: var(--hk-s3); overflow: auto; max-height: 55vh; border: 1px solid var(--loam); border-radius: var(--r); color: var(--straw); font: 400 .82rem/1.5 var(--f-mono, ui-monospace, monospace); white-space: pre; }
+#btn-full-program[hidden] { display: none; }
