@@ -97,6 +97,7 @@ test('real worker loads without browser errors', async ({ browser }) => {
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.route('**/_vercel/**', (route) => route.fulfill({ status: 204 })); // the preview server has no Vercel analytics script
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/?mode=sandbox');
   await ready(page);
