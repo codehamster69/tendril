@@ -241,11 +241,7 @@ export function mountResultScreen({ loop, api, challenge: c, view }: ResultDeps)
     repaint = paint;
 
     card = el('section', { class: 'hk-card rs-card', 'data-missed': String(missed), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rs-title' },
-<<<<<<< Updated upstream
-      title, coinsLine, finalBox, ...(editedEl ? [editedEl] : []), ...(hint ? [hint] : []), medalList, rankLine, machineLine, bestEl, ratingLine, buttons, signInBtn, noteEl, duelBox);
-=======
-      title, coinsLine, targetLine, finalBox, ...(hint ? [hint] : []), medalList, rankLine, bestEl, ratingLine, buttons, signInBtn, noteEl, duelBox);
->>>>>>> Stashed changes
+      title, coinsLine, targetLine, finalBox, ...(editedEl ? [editedEl] : []), ...(hint ? [hint] : []), medalList, rankLine, machineLine, bestEl, ratingLine, buttons, signInBtn, noteEl, duelBox);
     card.addEventListener('keydown', (e) => { if (e.key === 'Tab') trapTab(e, card!); });
     layer.append(card);
     layer.dataset.phase = 'card';
