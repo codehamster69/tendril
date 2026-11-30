@@ -126,6 +126,8 @@ const ogImage = new URL(`/og/${/^\/404/.test(path) ? 'index' : path.replace(/^\/
   }
 </style>
 <script>
+  import { inject } from '@vercel/analytics';
+  if (import.meta.env.PROD) inject();
   // The phone menu is a plain <details>; close it on Escape or a click elsewhere.
   const menu = document.querySelector<HTMLDetailsElement>('.site-head .menu');
   if (menu) {
