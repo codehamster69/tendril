@@ -17,7 +17,7 @@ const PROFILES: Record<'game' | 'lite', Step[]> = {
     { name: 'editor', weight: 1, label: 'Preparing the editor…' },
     { name: 'frame', weight: 2, label: 'Drawing the island…' },
   ],
-  // Replay and room pages have no editor, saved farm or live simulation worker.
+  // Replay pages have no editor, saved farm or live simulation worker.
   lite: [
     { name: 'script', weight: 2, label: 'Starting up…' },
     { name: 'models', weight: 3, label: 'Loading models…' },
