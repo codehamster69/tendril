@@ -54,7 +54,7 @@ test('planting is off on a daily, with the reason on the button', async ({ page 
   await page.goto('/?mode=daily');
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 60_000 });
   await page.evaluate(() => { document.getElementById('start-card')?.remove(); });
-  await page.click('#btn-packets');
+  await page.selectOption('#examples', '__packets');
   const plant = page.locator('.pk-dialog').getByRole('button', { name: 'Plant this' });
   await expect(plant).toBeDisabled();
   await expect(page.locator('.pk-dialog')).toContainText('Planting is off while a daily or season is open');
@@ -65,7 +65,7 @@ test('Share sends the editor program as a remix of the planted packet', async ({
   await page.goto('/?mode=sandbox');
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 60_000 });
   await page.evaluate(() => window.tendril!.editor.setSource(''));
-  await page.click('#btn-packets');
+  await page.selectOption('#examples', '__packets');
   await page.locator('.pk-dialog').getByRole('button', { name: 'Plant this' }).click();
   await expect(page.locator('.pk-dialog')).toHaveCount(0);
   await page.evaluate(() => window.tendril!.editor.setSource(window.tendril!.editor.getSource() + 'say 1\n'));

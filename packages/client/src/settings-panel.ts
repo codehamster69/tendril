@@ -1,4 +1,5 @@
 // The settings screen body (shown inside the menu). The values and their storage live in settings.ts.
+import { modelBox, publishBox } from './publish';
 import { el } from './palette';
 import { FONT_MAX, FONT_MIN, getSettings, updateSettings } from './settings';
 import type { MotionPref, Quality } from './settings';
@@ -58,6 +59,7 @@ export function buildSettingsPanel(account: HTMLElement): HTMLElement {
     row('Editor font size', font, `${FONT_MIN} to ${FONT_MAX} px`),
     el('h3', { text: 'Code' }),
     row('Apply code as I type', live, 'While a farm runs, pause typing for a moment and your bots pick up the new code. Off: press Run.'),
+    el('h3', { text: 'Competing' }), publishBox(), modelBox(),
     el('h3', { text: 'Key bindings' }), keys,
     el('h3', { text: 'Account' }), account);
 }

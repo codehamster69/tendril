@@ -19,10 +19,9 @@ export interface PacketsContext { editor: Editor; api: FarmApi; mode: PacketMode
 
 export function mountPackets({ editor, api, mode }: PacketsContext): void {
   const editorHost = document.getElementById('editor');
-  if (!editorHost?.parentElement || document.getElementById('btn-packets')) return;
-  const browse = el('button', { id: 'btn-packets', class: 'hk-button', type: 'button', title: 'Programs other players shared. Plant one to start from it.', text: 'Start from a seed packet' });
+  if (!editorHost?.parentElement || document.getElementById('btn-share-packet')) return;
   const share = el('button', { id: 'btn-share-packet', class: 'hk-button', type: 'button', title: 'Share this program so other players can plant and remix it', text: 'Share' });
-  editorHost.parentElement.insertBefore(el('div', { class: 'pk-actions', role: 'group', 'aria-label': 'Seed packets' }, browse, share), editorHost);
+  editorHost.parentElement.insertBefore(el('div', { class: 'pk-actions', role: 'group', 'aria-label': 'Seed packets' }, share), editorHost);
 
   /** Opens a modal dialog and resolves nothing: each flow closes it itself. */
   const open = (title: string): { dialog: HTMLDialogElement; body: HTMLElement; close: () => void } => {
@@ -154,7 +153,6 @@ export function mountPackets({ editor, api, mode }: PacketsContext): void {
     name.focus();
   };
 
-  browse.addEventListener('click', openBrowse);
   share.addEventListener('click', openShare);
   window.addEventListener('tendril:open-packets', () => openBrowse());
 

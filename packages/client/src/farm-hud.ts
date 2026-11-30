@@ -19,12 +19,17 @@ export interface FarmHudApi {
 const LIGHTS: { id: LightPreset; label: string }[] = [
   { id: 'day', label: 'Day' }, { id: 'dawn', label: 'Dawn' }, { id: 'noon', label: 'Noon' }, { id: 'golden', label: 'Golden' }, { id: 'night', label: 'Night' },
 ];
-const LENSES: { id: Lens; label: string }[] = [
-  { id: 'none', label: 'Natural' }, { id: 'moisture', label: 'Moisture' }, { id: 'nitrogen', label: 'Nitrogen' }, { id: 'fatigue', label: 'Fatigue' }, { id: 'growth', label: 'Growth' }, { id: 'price', label: 'Price' }, { id: 'drop', label: 'Distance to drop' }, { id: 'grid', label: 'Grid' },
+/** Four lenses. Soil and Grid hold a second choice, so every older lens id is still reachable. */
+export type LensGroup = 'none' | 'soil' | 'growth' | 'grid';
+export const LENS_GROUPS: { id: LensGroup; label: string; subs?: { id: Lens; label: string }[] }[] = [
+  { id: 'none', label: 'Natural' },
+  { id: 'soil', label: 'Soil', subs: [{ id: 'moisture', label: 'Water' }, { id: 'nitrogen', label: 'Nitrogen' }, { id: 'fatigue', label: 'Fatigue' }] },
+  { id: 'growth', label: 'Growth' },
+  { id: 'grid', label: 'Grid', subs: [{ id: 'grid', label: 'Lines' }, { id: 'drop', label: 'To drop' }] },
 ];
+export const groupOf = (l: Lens): LensGroup => (l === 'moisture' || l === 'nitrogen' || l === 'fatigue' ? 'soil' : l === 'grid' || l === 'drop' ? 'grid' : l === 'growth' ? 'growth' : 'none');
 const LIGHT_KEY = 'tendril.light';
 const ZOOM_KEY = 'tendril.zoomMode';
-export const PRICE_UNAVAILABLE = 'Price lens needs the shared market, which is not open for this farm.';
 
 function load(key: string): string | null {
   try { return window.localStorage.getItem(key); } catch { return null; }
@@ -58,14 +63,13 @@ export class FarmHud {
   private lens: HTMLSelectElement;
   private lightBtns = new Map<LightPreset, HTMLButtonElement>();
   private zoomBtns = new Map<ZoomMode, HTMLButtonElement>();
-  private priceOpt: HTMLOptionElement;
-  private opts: { priceAvailable?: () => boolean };
+  private lensSub!: HTMLSelectElement;
+  private subChoice: Record<string, Lens> = { soil: 'moisture', grid: 'grid' };
   private api: FarmHudApi;
   private stage: HTMLElement;
 
-  constructor(stage: HTMLElement, api: FarmHudApi, opts: { priceAvailable?: () => boolean } = {}) {
+  constructor(stage: HTMLElement, api: FarmHudApi) {
     this.api = api;
-    this.opts = opts;
     this.stage = stage;
     const host = (stage.querySelector('#farm-inspector') as HTMLElement | null) ?? (stage.querySelector('#stage-tools') as HTMLElement | null) ?? stage;
 
@@ -96,13 +100,13 @@ export class FarmHud {
     this.lightBox = node('details', { class: 'fh-more fh-light' }, node('summary', { class: 'fh-btn', 'aria-label': 'Light', title: 'Time of day' }, node('span', { class: 'fh-ic', 'aria-hidden': 'true', text: '☀' }), this.lightName),
       node('div', { class: 'fh-pop' }, node('span', { class: 'fh-lbl', text: 'Time of day' }), light));
 
-    this.lens = node('select', { id: 'soil-overlay', class: 'fh-select', 'aria-label': 'Soil lens' });
-    for (const l of LENSES) this.lens.append(node('option', { value: l.id, text: l.label }));
-    this.priceOpt = this.lens.querySelector('option[value="price"]') as HTMLOptionElement;
-    this.lens.addEventListener('change', () => api.setLens(this.lens.value as Lens));
-    this.lens.addEventListener('focus', () => this.syncPrice());
-    this.lens.addEventListener('pointerdown', () => this.syncPrice());
-    const lensBox = node('label', { class: 'fh-lens', title: 'Soil lens' }, node('span', { class: 'fh-lbl', text: 'Lens' }), this.lens);
+    this.lens = node('select', { id: 'soil-overlay', class: 'fh-select', 'aria-label': 'Lens' });
+    for (const g of LENS_GROUPS) this.lens.append(node('option', { value: g.id, text: g.label }));
+    this.lensSub = node('select', { id: 'lens-sub', class: 'fh-select', 'aria-label': 'Lens detail', hidden: '' });
+    this.lens.addEventListener('change', () => this.applyLens());
+    this.lensSub.addEventListener('change', () => { this.subChoice[this.lens.value] = this.lensSub.value as Lens; this.applyLens(); });
+    const lensBox = node('label', { class: 'fh-lens', title: 'Lens' }, node('span', { class: 'fh-lbl', text: 'Lens' }), this.lens, this.lensSub);
+    this.applyLens(false);
 
     // Zoom behaviour lives behind a disclosure so the bar stays short on phones.
     const zoom = node('div', { class: 'fh-seg', role: 'group', 'aria-label': 'Zoom behaviour' });
@@ -134,7 +138,6 @@ export class FarmHud {
     const savedZoom = load(ZOOM_KEY) === 'center' ? 'center' : 'cursor';
     this.markZoom(savedZoom);
     if (savedZoom !== 'cursor') api.setZoomMode(savedZoom);
-    this.syncPrice();
     stage.addEventListener('keydown', this.onKey);
   }
 
@@ -143,15 +146,26 @@ export class FarmHud {
   private markLight(p: LightPreset): void { this.lightName.textContent = LIGHTS.find((l) => l.id === p)?.label ?? ''; for (const [id, b] of this.lightBtns) b.setAttribute('aria-pressed', String(id === p)); }
   private markZoom(m: ZoomMode): void { for (const [id, b] of this.zoomBtns) b.setAttribute('aria-pressed', String(id === m)); }
 
-  /** Price is offered only when a market exists; otherwise it stays visible but disabled, with the reason as a tooltip. */
-  private syncPrice(): void {
-    const ok = this.opts.priceAvailable ? this.opts.priceAvailable() : false;
-    this.priceOpt.disabled = !ok;
-    this.priceOpt.hidden = !ok;
-    this.priceOpt.title = ok ? '' : PRICE_UNAVAILABLE;
-    this.priceOpt.textContent = ok ? 'Price' : 'Price (no market)';
-    this.lens.title = ok ? '' : PRICE_UNAVAILABLE;
-    if (!ok && this.lens.value === 'price') { this.lens.value = 'none'; this.api.setLens('none'); }
+  /** The real lens id for the picker's state; also published as data-lens for the legend and tests. */
+  private applyLens(push = true): void {
+    const g = LENS_GROUPS.find((x) => x.id === this.lens.value) ?? LENS_GROUPS[0]!;
+    this.lensSub.replaceChildren();
+    this.lensSub.hidden = !g.subs;
+    const id: Lens = g.id === 'none' || g.id === 'growth' ? g.id : (this.subChoice[g.id] ?? g.subs![0]!.id);
+    if (g.subs) {
+      for (const o of g.subs) this.lensSub.append(node('option', { value: o.id, text: o.label }));
+      this.lensSub.value = id;
+    }
+    this.lens.dataset.lens = id;
+    if (push) { this.api.setLens(id); this.lens.dispatchEvent(new CustomEvent('lens-applied')); }
+  }
+
+  /** Pick a lens by its real id (number keys, tests). */
+  chooseLens(id: Lens | LensGroup): void {
+    const g = id === 'soil' ? 'soil' : groupOf(id as Lens);
+    if ((g === 'soil' || g === 'grid') && id !== 'soil' && id !== 'grid') this.subChoice[g] = id as Lens;
+    this.lens.value = g;
+    this.applyLens();
   }
 
   private onOutside = (e: Event): void => {
@@ -176,7 +190,6 @@ export class FarmHud {
       this.badgeTimer = window.setTimeout(() => { this.minimap.setInfo(''); }, 1800);
     }
     this.lastPx = s.tilePx;
-    this.syncPrice();
   }
 
   dispose(): void {
@@ -189,6 +202,6 @@ export class FarmHud {
   }
 }
 
-export function mountFarmHud(stage: HTMLElement, api: FarmHudApi, opts: { priceAvailable?: () => boolean } = {}): FarmHud {
-  return new FarmHud(stage, api, opts);
+export function mountFarmHud(stage: HTMLElement, api: FarmHudApi): FarmHud {
+  return new FarmHud(stage, api);
 }

@@ -7,7 +7,6 @@ import { utcToday } from './arena';
 import { el } from './palette';
 import { dailyStreak, streakText } from './streak';
 import { buildSettingsPanel, KEYS } from './settings-panel';
-import { mountTryIt } from './try-it';
 
 export type ModeKey = 'live' | 'sandbox' | 'campaign' | 'daily' | 'season';
 export interface PanelHost { open(title: string, nodes: HTMLElement[], opts?: { onOpen?: () => void; onClose?: () => void; wide?: boolean }): void; readonly isOpen: boolean }
@@ -25,14 +24,12 @@ export interface MenuApi {
 // `what` is the plain-words promise under each entry: how long it takes, who else plays it, whether it is ranked.
 const MODES: { id: ModeKey; label: string; href: string; hint: string; what: string }[] = [
   { id: 'daily', label: 'Daily', href: '?mode=daily', hint: "Today's farm, same seed for everyone", what: '10 minutes, the same farm for everyone, ranked.' },
-  { id: 'season', label: 'Season', href: '?mode=challenge&id=week', hint: 'The weekly season', what: 'One farm for the whole week. Best score wins a medal.' },
   { id: 'live', label: 'Endless', href: '?mode=live', hint: 'Your farm, always growing', what: 'Your own farm that never ends. Verified when you sign in.' },
   { id: 'sandbox', label: 'Sandbox', href: '?mode=sandbox', hint: 'Experiment freely', what: 'Free play. Nothing is ranked, so try anything.' },
 ];
 
 const byId = (id: string): HTMLElement | null => document.getElementById(id);
 const q = <T extends HTMLElement>(s: string): T | null => document.querySelector<T>(s);
-const decks = (...ids: string[]): HTMLElement[] => ids.map(byId).filter((n): n is HTMLElement => !!n);
 
 /** Esc belongs to whatever is on top: dialogs, panels, autocomplete. The menu only takes it when nothing else wants it. */
 const somethingElseOpen = (): boolean =>
@@ -73,40 +70,33 @@ export function mountMenu(ctx: MenuContext): MenuApi {
   }
   modeGrid.append(card('campaign', 'Lessons', 'Learn one recipe at a time', 'a', { href: '?mode=campaign', ...(current === 'campaign' ? { 'aria-current': 'page' } : {}) }, 'Short guided goals that teach Sprout from nothing.'));
   modeGrid.append(action('duels', 'Duels', 'Join a friend’s duel link', () => byId('btn-join-duel')?.click(), 'Race a friend on the same farm. No account needed.'));
-  modeGrid.append(action('catalogue', 'Seed catalogue', 'Research crops, buildings, tools', () => window.dispatchEvent(new CustomEvent('tendril:open-catalogue')), 'Everything you can unlock, and what it does.'));
-  const profileOk = (): boolean => !!byId('rating-chip');
-  modeGrid.append(action('profile', 'Profile', 'Your rating and last result', () => byId('rating-chip')?.click()));
   note(current, { live: ctx.ranked ? 'Playing now · server-verified' : 'Playing now · on this device', sandbox: 'Playing now', campaign: 'Playing now', daily: 'Playing now', season: 'Playing now' }[current]);
 
   const toolsGrid = el('div', { class: 'menu-entries menu-tools' });
   const tool = (id: string, label: string, hint: string, run: () => void): HTMLButtonElement => { const b = action(id, label, hint, run); toolsGrid.append(b); return b; };
-  tool('progression', 'Achievements', 'Goals you have earned', () => panels.open('Achievements', decks('deck-goals')));
-  tool('arena', 'Arena & lessons', 'Daily result, submit, lessons', () => panels.open('Arena & lessons', decks('lesson-card'), { wide: true }));
+  tool('catalogue', 'Seed catalogue', 'Research crops, buildings, tools', () => window.dispatchEvent(new CustomEvent('tendril:open-catalogue')));
+  tool('reference', 'Reference', 'Every Sprout command', () => q('#btn-reference')?.click());
+  // The shared market shows only while it is open (X1 postpones it), so its tile is never a dead end.
   const marketBtn = tool('market', 'Market', 'Shared market prices', () => {
     const m = q('.farm-market');
     if (m && !m.hidden) panels.open('Market', [m], { onOpen: () => m.classList.remove('collapsed'), onClose: () => m.classList.add('collapsed') });
   });
-  tool('debugger', 'Debugger', 'Variables and breakpoints', () => ctx.openDebugger());
-  tool('reference', 'Reference', 'Every Sprout command', () => q('#btn-reference')?.click());
-  tool('account', 'Account', 'Sign in or out', () => byId('btn-account')?.click());
   const keysList = el('dl', { class: 'set-keys' });
   for (const [k, what] of KEYS) keysList.append(el('dt', {}, el('kbd', { text: k })), el('dd', { text: what }));
   // Panels move existing nodes in and out, so the list needs a home to return to.
   const keysPanel = el('div', { class: 'keys-panel', hidden: '' }, keysList);
   document.body.append(keysPanel);
   const showKeys = (): void => panels.open('Keyboard shortcuts', [keysPanel]);
-  tool('shortcuts', 'Shortcuts', 'Every key, press ? any time', showKeys);
-  tool('settings', 'Settings', 'Sound, graphics, motion, code, keys', () => showSettings());
+  tool('settings', 'Settings', 'Sound, graphics, code, keys, account', () => showSettings());
   if (isDesktop) tool('quit', 'Quit', 'Close Tendril', () => (window as unknown as { tendrilDesktop?: { quit?(): void } }).tendrilDesktop?.quit?.());
 
-  const tryIt = mountTryIt({ current });
   const links = el('div', { class: 'menu-links' });
   const topActions = q('.top-actions');
   if (topActions) links.append(topActions);
 
   const streakEl = el('span', { id: 'menu-streak' });
   const main = el('div', { class: 'menu-view', 'data-view': 'main' },
-    el('p', { class: 'menu-label' }, 'Play', streakEl), el('div', { class: 'menu-entries' }, cont), modeGrid, tryIt.node,
+    el('p', { class: 'menu-label' }, 'Play', streakEl), el('div', { class: 'menu-entries' }, cont), modeGrid,
     el('p', { class: 'menu-label', text: 'Farm and tools' }), toolsGrid, links);
 
   // ---- settings view ----
@@ -130,9 +120,7 @@ export function mountMenu(ctx: MenuContext): MenuApi {
 
   const accountLine = (): string => { const label = byId('btn-account')?.textContent?.trim(); return label && label !== 'Sign in' ? `Signed in as ${label}` : 'Not signed in. Local play never needs an account.'; };
   const sync = (): void => {
-    marketBtn.disabled = !q('.farm-market') || !!q('.farm-market')?.hidden;
-    (entryEls.get('profile') as HTMLButtonElement).disabled = !profileOk();
-    note('account', accountLine().replace('Not signed in. Local play never needs an account.', 'Sign in or out'));
+    marketBtn.hidden = marketBtn.disabled = !q('.farm-market') || !!q('.farm-market')?.hidden;
   };
 
   // ---- pause while open (local modes; an Endless farm keeps its wall clock) ----
@@ -153,7 +141,6 @@ export function mountMenu(ctx: MenuContext): MenuApi {
     };
     show('daily', `d-${utcToday()}`);
     void dailyStreak(api).then((n) => { if (n !== null) streakEl.textContent = ` · ${streakText(n)}`; });
-    show('season', 'week');
     if (current !== 'live') note('live', ctx.ranked ? 'Server-verified' : 'Saved on this device');
   };
 
@@ -182,7 +169,7 @@ export function mountMenu(ctx: MenuContext): MenuApi {
   // Esc everywhere. Capture phase, so the code editor cannot swallow it; skipped when a dialog or panel is on top.
   window.addEventListener('keydown', (e) => {
     if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.defaultPrevented && !somethingElseOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement | null)?.tagName ?? '') && !(e.target as HTMLElement | null)?.closest?.('.cm-editor')) {
-      e.preventDefault(); close(false); actions.get('shortcuts')?.(); return;
+      e.preventDefault(); close(false); showKeys(); return;
     }
     if (e.key !== 'Escape' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!overlay.hidden) { e.preventDefault(); e.stopPropagation(); if (!settingsView.hidden) showView('main'); else close(); return; }

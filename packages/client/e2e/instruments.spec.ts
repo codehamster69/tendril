@@ -21,8 +21,8 @@ for (const mode of ['sandbox', 'live']) {
     await expect(reference.locator('.api-entry:visible .api-cost')).toHaveText('n ticks');
     await page.keyboard.press('Escape');
     await expect(reference).not.toBeVisible();
-    await page.locator('#soil-overlay').selectOption('nitrogen');
-    await expect(page.locator('#soil-overlay')).toHaveValue('nitrogen');
+    await page.locator('#soil-overlay').selectOption('soil');
+    await expect(page.locator('#soil-overlay')).toHaveValue('soil');
     await page.locator('#btn-focus-farm').click();
     expect(errors).toEqual([]);
   });
