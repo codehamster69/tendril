@@ -25,7 +25,6 @@ export const DOCS_NAV: NavGroup[] = [
     items: [
       { href: '/docs/leaderboard/', title: 'Leaderboard and fair play' },
       { href: '/docs/daily/', title: 'Daily challenge' },
-      { href: '/docs/market/', title: 'The daily market' },
       { href: '/docs/rating/', title: 'How rating works' },
       { href: '/docs/rules/', title: 'Rules and moderation' },
       { href: '/docs/cli/', title: 'Play from the terminal' },

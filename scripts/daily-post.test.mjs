@@ -39,16 +39,11 @@ test('run without a webhook prints and does not post', async () => {
   } finally { globalThis.fetch = real; }
 });
 
-test('the market opening is announced once, in the post that goes out on 8 December', () => {
-  assert.equal(MARKET_EPOCH, '2026-12-08');
+test('the market opening is not announced while the market is postponed', () => {
+  assert.equal(MARKET_EPOCH, '2099-01-01');
   const boards = { wealth: entry('a', 'x', 1), speed: { entries: [] }, brevity: null };
-  const opening = formatMessage({ date: '2026-12-07', origin, challenge: { number: 7, players: 3 }, boards });
-  assert.match(opening, /The market opens today/);
-  assert.match(opening, /price\(item\)/);
-  assert.ok(opening.length < 2000);
-  assert.match(formatMessage({ date: '2026-12-07', origin, challenge: { number: 7, players: 0 }, boards: {} }), /The market opens today/);
-  for (const date of ['2026-12-06', '2026-12-08', '2026-12-09', 'd']) {
-    assert.doesNotMatch(formatMessage({ date, origin, challenge: { number: 7, players: 3 }, boards }), /market opens/);
+  for (const date of ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', 'd']) {
+    assert.doesNotMatch(formatMessage({ date, origin, challenge: { number: 7, players: 3 }, boards }), /market opens/i);
     assert.equal(marketNotice(date, origin), null);
   }
 });

@@ -131,6 +131,7 @@ export function mountMenu(ctx: MenuContext): MenuApi {
   const accountLine = (): string => { const label = byId('btn-account')?.textContent?.trim(); return label && label !== 'Sign in' ? `Signed in as ${label}` : 'Not signed in. Local play never needs an account.'; };
   const sync = (): void => {
     marketBtn.disabled = !q('.farm-market') || !!q('.farm-market')?.hidden;
+    marketBtn.hidden = marketBtn.disabled; // no market (postponed): no tile
     (entryEls.get('profile') as HTMLButtonElement).disabled = !profileOk();
     note('account', accountLine().replace('Not signed in. Local play never needs an account.', 'Sign in or out'));
   };

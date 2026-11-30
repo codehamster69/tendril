@@ -13,6 +13,8 @@ const site = process.env.PUBLIC_ORIGIN
 export default defineConfig({
   site,
   trailingSlash: 'ignore',
+  // The shared market is postponed (MARKET_EPOCH): its docs page is parked as _market.mdx.
+  redirects: { '/docs/market': '/docs/daily/' },
   integrations: [mdx(), sitemap({
     filter: (page) => !page.includes('/play/') && !page.includes('/packets/view'),
     // Closed daily pages are rendered by the API function, so the build cannot list them: they get their own sitemap (G2).

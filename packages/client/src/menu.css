@@ -9,6 +9,7 @@
 .menu-view[hidden] { display: none; }
 .menu-label { margin: var(--hk-s2) 0 0; color: var(--hk-dim); font: 600 .7rem var(--hk-mono); letter-spacing: .1em; text-transform: uppercase; }
 .menu-entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--hk-s2); }
+.menu-entry[hidden] { display: none; }
 .menu-entry { flex-direction: column; align-items: flex-start; gap: 2px; border-radius: var(--hk-r-md); padding: .65rem .85rem; text-align: left; font-family: var(--hk-body); }
 .menu-entry b { font: 700 1rem var(--hk-display); }
 .menu-entry small { color: var(--hk-dim); font: 400 .78rem var(--hk-body); }

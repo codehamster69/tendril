@@ -10,7 +10,7 @@ const MEDALS = [
 ];
 
 /** The day the shared market opens (sim MARKET_EPOCH; a sim test checks that the two agree). */
-export const MARKET_EPOCH = '2026-12-08';
+export const MARKET_EPOCH = '2099-01-01';
 const nextDay = (date) => { const ms = Date.parse(`${date}T00:00:00Z`); return Number.isNaN(ms) ? '' : new Date(ms + 86_400_000).toISOString().slice(0, 10); };
 
 /** Announced once, in the post that goes out on the opening day (the post reports `date`, the day before). */

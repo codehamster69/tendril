@@ -287,7 +287,9 @@ export function describeModifiers(m: ChallengeModifiers | null, kind: ChallengeK
 // ---- Rules version 4: the shared daily market (SIM_SPEC.md section 4). Pure integer maths; no rules, only inputs. ----
 
 /** Dailies dated before this stay rules v3 at base prices; from this date on they use the market. */
-export const MARKET_EPOCH = '2026-12-08';
+export const MARKET_EPOCH = '2099-01-01';
+/** False while the market is postponed far into the future: no countdown, no market UI, no docs link. */
+export const MARKET_SCHEDULED = MARKET_EPOCH < '2090-01-01';
 export const MARKET = {
   LO: 500, HI: 2000, STEP: 250, MIN_PLAYERS: 10, SMOOTH: [3, 2, 1],
   /** Permille of units sold per item (index 1..7): the equal-revenue split, proportional to 1 / base price. Fixed for version 4. */
@@ -373,6 +375,7 @@ export type MarketView =
  */
 export function describeMarket(date: string, market: { prices: readonly number[]; multipliers: readonly number[]; shares: readonly number[] | null } | null | undefined): MarketView | null {
   if (!marketActive(date)) {
+    if (!MARKET_SCHEDULED) return null;
     const days = daysUntilMarket(date);
     return { kind: 'soon', days, text: days === 1 ? 'Market opens tomorrow' : `Market opens in ${days} days` };
   }
