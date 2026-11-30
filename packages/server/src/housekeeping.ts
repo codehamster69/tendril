@@ -1,5 +1,6 @@
 import type { Db } from './db.ts';
 import type { Env } from './auth.ts';
+import { pruneFunnel } from './funnel.ts';
 import { DAY_MS, SYNC_TAIL_MS, SYNC_TIERS } from './game.ts';
 
 /**
@@ -208,6 +209,7 @@ export async function prune(db: Db, now: number): Promise<PruneReport> {
          AND id NOT IN (SELECT MAX(h.id) FROM worth_history h WHERE h.at_ms <= ?2 GROUP BY h.farm_id) LIMIT ?3)`,
     [now - 3 * DAY_MS, now - DAY_MS],
   );
+  await pruneFunnel(db, now).catch(() => {}); // M1 counters keep 90 days
   return report;
 }
 
@@ -240,10 +242,12 @@ export async function pruneOncePerDay(db: Db, now: number): Promise<PruneReport 
 /** Edge cache lifetime in seconds for a public, anonymous GET on `route` (the part after /api), or null for never. */
 export function edgeSeconds(route: string): number | null {
   if (route === '/leaderboard' || route === '/daily/leaderboard') return 30;
-  if (route === '/stats') return 300;
+  if (route === '/stats' || route === '/stats/funnel') return 300;
   if (route === '/ratings/board') return 60;
   if (route === '/ratings/models') return 300;
   if (route === '/daily') return 60;
+  if (route === '/packets') return 60;
+  if (/^\/packets\/[A-Za-z0-9_-]{6,16}$/.test(route)) return 60;
   if (/^\/challenges\/[^/]+$/.test(route)) return 30;
   if (/^\/challenges\/[^/]+\/board$/.test(route)) return 30;
   if (/^\/entries\/[^/]+$/.test(route)) return 60;

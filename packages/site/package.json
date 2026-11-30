@@ -15,6 +15,7 @@
     "@astrojs/sitemap": "^3.7.6",
     "@tendril/lang": "workspace:*",
     "@tendril/sim": "workspace:*",
+    "@vercel/analytics": "^1.6.1",
     "astro": "^5.0.0"
   },
   "devDependencies": {

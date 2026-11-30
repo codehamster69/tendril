@@ -85,15 +85,20 @@ async function programs(db: Db, c: ChallengeRow): Promise<ProgramRow[]> {
 export function briefOf(c: ChallengeRow): Brief | null {
   return c.setup_v === SETUP_BRIEF ? challengeSetup('daily', c.seed, SETUP_BRIEF).brief ?? null : null;
 }
-function briefHtml(brief: Brief): string {
-  return `<h2>Today's brief</h2><p>${esc(brief.notice)}</p>` + (brief.labels.length ? `<p class="dim">Twists: ${brief.labels.map(esc).join(' · ')}</p>` : '');
+const PAR_UNIT: Record<string, string> = { wealth: 'coins net worth', specialist: 'coins net worth', orders: 'coins from orders', inherited: 'coins gained over the start' };
+/** Par in the goal's own units (festival scores are permille of the quotas). */
+export function parLabel(kind: string, par: number): string {
+  return kind === 'festival' ? `${Math.floor(par / 10)}.${par % 10}% of the quotas filled` : `${par.toLocaleString('en-US')} ${PAR_UNIT[kind] ?? 'coins net worth'}`;
+}
+function briefHtml(brief: Brief, par: number | null = null): string {
+  return `<h2>Today's brief</h2><p>${esc(brief.notice)}</p>` + (par === null ? '' : `<p><b>Beat this: ${esc(parLabel(brief.goal.kind, par))}.</b> That is par, 90% of what a reference program earns on this day's farms.</p>`) + (brief.labels.length ? `<p class="dim">Twists: ${brief.labels.map(esc).join(' · ')}</p>` : '');
 }
 
-export function openPage(c: { number: number | null }, date: string, origin: string, brief: Brief | null = null): string {
+export function openPage(c: { number: number | null; par?: number | null }, date: string, origin: string, brief: Brief | null = null): string {
   const title = `Tendril daily #${c.number} (${date}): still open`;
   return shell(title, 'This daily challenge is still open. Results are published here once it closes.', `${origin}/daily/${c.number}`,
     `<h1>Daily #${c.number} is still open</h1><p>This challenge (${esc(fmtDate(date))}) has not closed yet, so its results are not public. Results, replays and published programs appear here once it closes.</p>` +
-    (brief ? briefHtml(brief) : '') +
+    (brief ? briefHtml(brief, c.par ?? null) : '') +
     `<p><a href="${esc(origin)}/play/?mode=daily">Play it now</a></p>`, origin, false);
 }
 
@@ -107,7 +112,7 @@ export async function closedPage(db: Db, c: ChallengeRow, origin: string): Promi
   const top = wealth.entries[0];
   const title = `Tendril daily #${c.number}, ${fmtDate(date)}: results and winners`;
   const desc = `Tendril daily challenge #${c.number} (${date}): ${wealth.total} players${top ? `, top net worth ${top.value} by ${top.login}` : ''}. Winners, replays and published Sprout programs.`;
-  const body = `<h1>Daily #${c.number}</h1><p class="dim">${esc(fmtDate(date))} · ${c.ticks.toLocaleString('en-US')} ticks · par ${c.par ?? 'none'} · ${wealth.total} player${wealth.total === 1 ? '' : 's'}</p>` +
+  const body = `<h1>Daily #${c.number}</h1><p class="dim">${esc(fmtDate(date))} · ${c.ticks.toLocaleString('en-US')} ticks · par ${c.par === null ? 'none' : brief ? esc(parLabel(brief.goal.kind, c.par)) : c.par} · ${wealth.total} player${wealth.total === 1 ? '' : 's'}</p>` +
     (brief ? briefHtml(brief) : `<p>${mods.length ? `Modifiers: ${esc(mods.join(', '))}.` : 'Plain farm, no modifiers.'}</p>`) +
     MEDALS.map((m, i) => winnersHtml(origin, m, boards[i]!.entries)).join('') +
     histogramHtml(wealth.histogram, wealth.total) +
@@ -159,6 +164,6 @@ export async function handleDailyPages(path: string, method: string, c: DailyPag
   const [row] = await c.db.query<ChallengeRow>("SELECT * FROM challenges WHERE id = ? AND kind = 'daily'", [`d-${date}`]);
   if (row && isSettled(row, c.now)) return send(await closedPage(c.db, row, c.origin), html, CLOSED_CACHE);
   // Today's daily, or yesterday's during the legacy grace: nothing is public yet. An old date nobody played has no page.
-  if (row || date === utcDate(c.now)) return send(openPage({ number: n }, date, c.origin, row ? briefOf(row) : null), html, SHORT_CACHE);
+  if (row || date === utcDate(c.now)) return send(openPage({ number: n, par: row?.par ?? null }, date, c.origin, row ? briefOf(row) : null), html, SHORT_CACHE);
   return notFound();
 }

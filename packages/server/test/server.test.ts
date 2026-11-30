@@ -110,13 +110,13 @@ afterEach(() => { db.close(); });
 
 describe('migrations', () => {
   it('are idempotent, recorded in schema_version, and applied lazily on the first request', async () => {
-    expect(await db.query('SELECT version FROM schema_version')).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }, { version: 7 }, { version: 8 }, { version: 9 }, { version: 10 }]);
+    expect(await db.query('SELECT version FROM schema_version')).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }, { version: 7 }, { version: 8 }, { version: 9 }, { version: 10 }, { version: 11 }, { version: 12 }]);
     expect(await migrate(db)).toEqual([]);
     const fresh = createDb({ url: ':memory:' });
     try {
       const lazy = createApp({ db: fresh, env, fetch: github.fetch, setupVersion: 0, now: () => time });
       expect((await lazy(new Request('http://localhost:8787/api/stats'))).status).toBe(200);
-      expect(await fresh.query('SELECT version FROM schema_version')).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }, { version: 7 }, { version: 8 }, { version: 9 }, { version: 10 }]);
+      expect(await fresh.query('SELECT version FROM schema_version')).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }, { version: 7 }, { version: 8 }, { version: 9 }, { version: 10 }, { version: 11 }, { version: 12 }]);
     } finally { fresh.close(); }
   });
   it('persist in a file database across reopen', async () => {
@@ -219,6 +219,15 @@ describe('GitHub OAuth', () => {
   }
   const cb = (state: string, cookie?: string, code = 'the-code') => request(`/auth/github/callback?code=${code}&state=${state}`, { cookie });
   const sessionFrom = (setCookie: string[]) => setCookie.find((c) => c.startsWith('tendril_session='))!;
+
+  it('counts a finished sign-in in the funnel but not a refused one', async () => {
+    const denied = await begin();
+    await request(`/auth/github/callback?error=access_denied&state=${denied.state}`, { cookie: denied.cookie });
+    expect(await db.query('SELECT * FROM funnel_counts')).toEqual([]);
+    const start = await begin();
+    expect((await cb(start.state, start.cookie)).status).toBe(302);
+    expect(await db.query('SELECT event, count FROM funnel_counts')).toEqual([{ event: 'sign_in', count: 1 }]);
+  });
 
   it('accepts extra parameters GitHub may add to the callback (iss, error_uri) instead of failing with Invalid query', async () => {
     const start = await begin();
