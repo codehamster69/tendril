@@ -26,7 +26,7 @@ export type { Lens, ZoomMode, LightPreset };
 
 export interface FarmViewOptions {
   /**
-   * Small embedded views (room and replay panes): no HUD, no market card, no trails, no fireflies, shadows off.
+   * Small embedded views (replay panes): no HUD, no market card, no trails, no fireflies, shadows off.
    * They still get the camera rig, the island, the world and the drones.
    */
   lite?: boolean;

@@ -1,5 +1,5 @@
 // Inlines the splash screen (CSS, markup and a tiny script) into every page so it paints before any module loads.
-// One source for index.html, replay.html and room.html. boot.ts takes over once the app script runs.
+// One source for index.html and replay.html. boot.ts takes over once the app script runs.
 const CSS = `
 html{background:#18130e}
 #splash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#18130e;color:#ece2d0;font:600 15px/1.4 'Atkinson Hyperlegible','Segoe UI',system-ui,sans-serif;opacity:1;transition:opacity .4s ease}

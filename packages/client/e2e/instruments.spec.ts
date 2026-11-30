@@ -22,8 +22,8 @@ for (const mode of ['sandbox', 'live']) {
     await page.locator('.wb-tab[data-panel="reference"] .wb-tab-close').click();
     await expect(page.locator('.wb-tab[data-panel="reference"]')).toHaveCount(0);
     await expect(reference).toBeHidden();
-    await page.locator('#soil-overlay').selectOption('nitrogen');
-    await expect(page.locator('#soil-overlay')).toHaveValue('nitrogen');
+    await page.locator('#soil-overlay').selectOption('soil');
+    await expect(page.locator('#soil-overlay')).toHaveValue('soil');
     await page.locator('#btn-focus-farm').click();
     expect(errors).toEqual([]);
   });

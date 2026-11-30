@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ready, menu } from './game.ts';
+import { ready } from './game.ts';
 import { createWorld, deserialize, hashWorld, netWorth, replayChunk, serialize, BASE_RULES_VERSION } from '@tendril/sim/src/index.ts';
 
 const KEY = 'tendril.unrankedNotice.dismissedUntil';
@@ -89,7 +89,7 @@ test('sandbox, campaign and daily modes show no notice', async ({ page }) => {
     await ready(page);
     await expect(page.locator('#mode-label')).not.toHaveText('Endless farm');
     await page.click('#btn-menu');
-    await expect(page.locator('#menu-overlay [data-entry="account"]')).toBeVisible();
+    await expect(page.locator('#menu-overlay #btn-account')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(notice(page)).toBeHidden();
   }
@@ -140,7 +140,8 @@ test('Sync now verifies the Endless farm without pausing it', async ({ page }) =
   await expect(page.locator('#mode-label')).toContainText('Endless');
   await expect.poll(() => page.evaluate(() => window.tendril?.sim.latest()?.tick ?? 0)).toBeGreaterThan(5);
   const before = chunks.length;
-  await menu(page, 'account');
+  await page.click('#btn-menu');
+  await page.click('#menu-overlay #btn-account');
   await page.getByRole('button', { name: 'Sync now' }).click();
   await expect(page.getByText('Farm verified').first()).toBeVisible();
   await expect.poll(() => chunks.length).toBeGreaterThan(before);

@@ -122,9 +122,13 @@ window.addEventListener('tendril:snapshot', (event) => { const snap = (event as 
 declare global { interface Window { tendril?: { sim: RealSim; editor: typeof editor; loop: GameLoop; view: FarmView; perf: typeof perf } } }
 if (import.meta.env.DEV || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) window.tendril = { sim, editor, loop, view, perf };
 
+const PACKETS_OPTION = '__packets';
 const examples = document.getElementById('examples') as HTMLSelectElement;
 for (const [key, entry] of Object.entries(EXAMPLES)) examples.append(el('option', { value: key, text: entry.title }));
+// One picker: the built-in examples, then the seed packets other players shared.
+examples.append(el('option', { value: PACKETS_OPTION, text: 'Seed packets from players…' }));
 examples.addEventListener('change', () => {
+  if (examples.value === PACKETS_OPTION) { examples.value = ''; window.dispatchEvent(new Event('tendril:open-packets')); return; }
   const example = EXAMPLES[examples.value];
   if (example && confirm('Replace your editor draft with this example? The farm is kept.')) { editor.setSource(example.source); editor.setErrors([]); editor.setDiagnostics([]); }
   examples.value = '';

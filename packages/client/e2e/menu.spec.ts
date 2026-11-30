@@ -7,7 +7,11 @@ test('Esc opens and closes the menu, and every mode is two clicks away', async (
   await expect(menu).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(menu).toBeVisible();
-  for (const id of ['continue', 'daily', 'season', 'live', 'sandbox', 'campaign', 'duels', 'catalogue', 'profile', 'settings']) await expect(menu.locator(`[data-entry="${id}"]`)).toBeVisible();
+  for (const id of ['continue', 'daily', 'live', 'sandbox', 'campaign', 'duels', 'catalogue', 'reference', 'settings']) await expect(menu.locator(`[data-entry="${id}"]`)).toBeVisible();
+  await expect(menu.locator('.menu-entry:visible')).toHaveCount(9);
+  for (const id of ['season', 'profile', 'progression', 'arena', 'debugger', 'account', 'shortcuts']) await expect(menu.locator(`[data-entry="${id}"]`)).toHaveCount(0);
+  await expect(menu.locator('.try-it')).toHaveCount(0);
+  await expect(menu.locator('#btn-account')).toBeVisible(); // Sign in stays as a link
   await expect(menu.locator('a[data-entry="sandbox"]')).toHaveAttribute('aria-current', 'page');
   await expect(menu.locator('a[data-entry="daily"]')).toHaveAttribute('href', '?mode=daily');
   await page.keyboard.press('Escape');
@@ -132,7 +136,7 @@ test('editor font size resizes the code', async ({ page }) => {
   await expect.poll(size).toBe('18px');
 });
 
-test('a first visit lands on the start card; "?" lists the shortcuts; Things to try can be hidden', async ({ page }) => {
+test('a first visit lands on the start card; "?" lists the shortcuts', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator('#start-card')).toBeVisible();
@@ -142,12 +146,7 @@ test('a first visit lands on the start card; "?" lists the shortcuts; Things to 
   await page.keyboard.press('?');
   await expect(page.locator('#panel-overlay .keys-panel')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.click('#btn-menu');
-  const tryIt = page.locator('#menu-overlay .try-it');
-  await expect(tryIt.locator('.menu-entry')).toHaveCount(3);
-  await tryIt.getByRole('button', { name: 'Hide' }).click();
-  await expect(tryIt).toBeHidden();
-  await page.reload(); // second visit: no more first-visit redirect, and the list stays hidden
+  await page.reload(); // second visit: no more first-visit redirect
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator('#mode-label')).toContainText(/Local live/);
 });

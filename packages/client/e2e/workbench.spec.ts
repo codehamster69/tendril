@@ -127,9 +127,8 @@ test('every feature stays reachable: orders, bots, inspector, map, settings, ref
     await page.locator(`.wb-tab[data-panel="${id}"]`).click();
     await expect(page.locator(probe).first(), id).toBeVisible();
   }
-  // The menu still opens them.
-  await page.click('#btn-menu');
-  await page.click('#menu-overlay [data-entry="debugger"]');
+  // The Debugger has no menu tile any more; its tab stays.
+  await page.locator('.wb-tab[data-panel="debugger"]').click();
   await expect(page.locator('#debugger')).toBeVisible();
 });
 

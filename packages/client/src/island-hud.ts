@@ -22,11 +22,11 @@ export function mountIslandHud(view: FarmView, seed: () => number, dayLength: ()
     setLight: (p) => view.setLight(p),
     setZoomMode: (m) => view.setZoomMode(m),
     jumpTo: (x, z) => view.jumpTo(x, z),
-  }, { priceAvailable: () => view.priceAvailable() });
+  });
   view.attachHud(hud);
 
   mountTooltip(view, document.getElementById('farm-canvas')!);
-  mountLens(view, stage);
+  mountLens(view, stage, hud);
   mountOrderCards(stage, dayLength);
   mountStockChips(view, seed);
 

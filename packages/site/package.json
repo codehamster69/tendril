@@ -11,12 +11,12 @@
     "typecheck": "astro check"
   },
   "dependencies": {
-    "@astrojs/mdx": "^4.0.0",
+    "@astrojs/mdx": "^8.1.6",
     "@astrojs/sitemap": "^3.7.6",
     "@tendril/lang": "workspace:*",
     "@tendril/sim": "workspace:*",
     "@vercel/analytics": "^1.6.1",
-    "astro": "^5.0.0"
+    "astro": "^7.4.13"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.0",
