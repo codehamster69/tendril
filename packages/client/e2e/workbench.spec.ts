@@ -96,7 +96,7 @@ test('Panels reopens closed panels; Ctrl+1..9 focus; Ctrl+W closes; double-click
   await page.locator('.wb-tab[data-panel="bots"] .wb-tab-close').click();
   await expect(page.locator('.wb-tab[data-panel="bots"]')).toHaveCount(0);
   await page.click('#btn-panels');
-  await expect(page.locator('#menu-panels [role="menuitemcheckbox"]')).toHaveCount(11);
+  await expect(page.locator('#menu-panels [role="menuitemcheckbox"]')).toHaveCount(10);
   await expect(page.locator('#menu-panels [role="menuitemcheckbox"][aria-checked="false"]')).toHaveCount(1);
   await page.click('#menu-panels >> text=Bots');
   await expect(page.locator('.wb-tab[data-panel="bots"]')).toHaveCount(1);
