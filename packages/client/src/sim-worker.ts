@@ -44,7 +44,7 @@ function startRun(source: string): Diagnostic[] {
   if (!program || diagnostics.some((d) => d.severity === 'error')) return diagnostics;
   const next = createRun(world!, source, { features: features() });
   run?.close();
-  run = next;
+  run = next; next.trace = true;
   run.setBreakpoints(breakpoints);
   return diagnostics;
 }
@@ -111,6 +111,7 @@ async function handle(m: ToWorker): Promise<void> {
   // per frame leaves here however many ticks ran (16x just means a longer step). Only the final state is sent.
   const errors = run ? run.errors.splice(0) : [];
   const log = run ? run.takeLog() : [];
+  const tags = run && !lean ? run.takeTags() : [];
   // Lean: no floating labels (thousands per batch), no printed output, no per-line debug or heat. Errors still report.
   const events = lean ? eventsOf([], errors) : eventsOf(log, errors);
   const { update, transfer } = encoder.encode(world, events);
@@ -122,6 +123,7 @@ async function handle(m: ToWorker): Promise<void> {
     errors,
     diagnostics,
     log,
+    tags,
     saved: light ? '' : serialize(world),
     debug: run && !lean ? run.debug() : [],
     paused,

@@ -125,26 +125,28 @@ function mkFunction(name: string, params: string[], body: Stmt[], code: Code): V
   return f;
 }
 
+/** Trace tag for the entry just logged: the bot's current source line and tile. Client-side only. */
+function tag(R: FastRun, b: FastBot): void { const at = R.world.bots[b.bot]; R.pendingTags.push(b.line ?? 0, at ? at.x : 0, at ? at.y : 0); }
 // Actions ---------------------------------------------------------------------------------------------------------------
 // An action applies at once and is logged. A bot's own action also ends its turn: it sets R.did and the generated code yields.
 function act0(R: FastRun, b: FastBot, op: number): number {
   const w = R.world, farm = IS_FARM[op] === true;
   const entry: LogEntry = [w.tick, farm ? -1 : b.bot, op];
-  const result = applyAction(w, entry); R.pending.push(entry);
+  const result = applyAction(w, entry); R.pending.push(entry); if (R.trace) tag(R, b);
   if (!farm) R.did = true;
   return result;
 }
 function act1(R: FastRun, b: FastBot, op: number, a: number): number {
   const w = R.world, farm = IS_FARM[op] === true;
   const entry: LogEntry = [w.tick, farm ? -1 : b.bot, op, a];
-  const result = applyAction(w, entry); R.pending.push(entry);
+  const result = applyAction(w, entry); R.pending.push(entry); if (R.trace) tag(R, b);
   if (!farm) R.did = true;
   return result;
 }
 function act2(R: FastRun, b: FastBot, op: number, a: number, c: number): number {
   const w = R.world, farm = IS_FARM[op] === true;
   const entry: LogEntry = [w.tick, farm ? -1 : b.bot, op, a, c];
-  const result = applyAction(w, entry); R.pending.push(entry);
+  const result = applyAction(w, entry); R.pending.push(entry); if (R.trace) tag(R, b);
   if (!farm) R.did = true;
   return result;
 }
@@ -557,6 +559,7 @@ function compileProgram(program: Program, source: string, flags: CompileFlags): 
 export class FastRun implements ScriptRun {
   readonly engine = 'compiled' as const;
   pending: LogEntry[] = []; errors: ScriptError[] = []; output: OutputLine[] = []; marks: Mark[] = []; paths: DrawnPath[] = [];
+  pendingTags: number[] = []; private lastTags: number[] = []; trace = false;
   sellMemo = new Map<string, number>();
   steps = 0; exhausted = false;
   shared: RecordValue = Object.create(null) as RecordValue;
@@ -626,7 +629,8 @@ export class FastRun implements ScriptRun {
   setBreakpoints(lines: Iterable<number>): void { this.breakpoints = new Set([...lines].filter((n) => Number.isInteger(n) && n > 0)); this.dbg = this.breakpoints.size > 0; }
   debug(): BotDebug[] { return this.bots.map((b) => ({ bot: b.bot, line: b.line, status: b.status, vars: [...new Map([...b.globals, ...b.frames.at(-1)!.locals])].slice(0, 40).map(([name, value]) => ({ name, value: text(value).slice(0, 200) })), stack: b.frames.map((f) => ({ fn: f.fn, line: f.line })) })); }
   lineHeat(): Map<number, number> { const m = new Map<number, number>(); for (let i = 0; i < this.heat.length; i++) if (this.heat[i]) m.set(i, this.heat[i]!); return m; }
-  takeLog(): LogEntry[] { return this.pending.splice(0); }
+  takeLog(): LogEntry[] { this.lastTags = this.pendingTags; this.pendingTags = []; return this.pending.splice(0); }
+  takeTags(): number[] { return this.lastTags; }
   close(): void { this.closed = true; this.bots = []; }
 }
 

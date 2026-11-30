@@ -7,6 +7,7 @@ import { buildReference } from './reference';
 import { buildSettingsPanel } from './settings-panel';
 import type { Snapshot } from './sim-types';
 import type { TileInfo } from './tile-info';
+import { traceCards } from './trace-ui';
 import { PANELS, type PanelId } from './workbench-layout';
 
 const byId = (id: string): HTMLElement | null => document.getElementById(id);
@@ -36,9 +37,9 @@ function botsPanel(): HTMLElement {
 
 function inspectorPanel(): HTMLElement {
   const host = el('div', { class: 'wb-inspector', id: 'inspector-panel' });
-  const hint = empty('Click a tile on the farm, or move between tiles with the arrow keys, to read it here.');
+  const hint = empty('Click a tile or a bot on the farm, or move between tiles with the arrow keys, to read it here.');
   const card = el('div', { class: 'wb-inspector-card' });
-  host.append(hint, card);
+  host.append(hint, card, traceCards().bot, traceCards().tile);
   listen<TileInfo | null>('inspect', (info) => {
     hint.hidden = !!info;
     if (!info) { card.replaceChildren(); return; }

@@ -109,3 +109,25 @@ test('lesson 1 starts from a tend program', async ({ page }) => {
   expect(source).toContain('tend every tile:');
   await expect(page.locator('#btn-full-program')).toBeVisible();
 });
+
+test('trace: a selected bot says why, a tile lists its events, a hovered line outlines its tiles', async ({ page }) => {
+  await sandbox(page);
+  await setSource(page, 'repeat forever:\n    move east\n    till\n    plant carrot\n    move west\n    wait 20\n');
+  await page.locator('#speed').evaluate((el: HTMLSelectElement) => { el.value = '16'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await press(page, '#btn-run');
+  await expect(page.locator('#hud-tick')).not.toHaveText('0');
+  await page.waitForTimeout(1500);
+  await press(page, '#btn-pause');
+  await page.getByRole('tab', { name: /inspector/i }).first().click();
+  await page.evaluate(() => window.tendril!.view.selectBot(0));
+  const bot = page.locator('#trace-bot');
+  await expect(bot).toContainText('Why is Bot 0 doing that?');
+  await expect(bot).toContainText(/Line \d+ `/);
+  // Hovering the "till" line number outlines the tiles it worked.
+  await page.locator('#editor .cm-lineNumbers .cm-gutterElement', { hasText: /^3$/ }).hover();
+  await expect.poll(() => page.locator('canvas[data-outlined]').first().getAttribute('data-outlined')).not.toBe('0');
+  // A tile lists its last events.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('tendril:tile', { detail: { x: 1, y: 0 } })));
+  await expect(page.locator('#trace-tile')).toContainText('Last events at (1, 0)');
+  await expect(page.locator('#trace-tile li').first()).toContainText(/line \d/);
+});

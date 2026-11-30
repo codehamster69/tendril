@@ -140,3 +140,10 @@ body.wb-phone-mode #side .panel-heading > div:first-child { display: none; }
 body.wb-phone-mode #side .example-row, body.wb-phone-mode #side .example-row select { width: 100%; }
 body.wb-phone-mode .transport .hk-button { padding: 6px 8px; }
 body.wb-phone-mode .transport .tp-play { width: 2.2rem; height: 2.2rem; }
+.wb-trace:empty { display: none; }
+.wb-trace { border-top: 1px solid var(--loam); padding-top: 10px; }
+.wb-trace h3 { margin: 0 0 6px; font: 700 1.1rem/1.1 var(--f-label); letter-spacing: .04em; text-transform: uppercase; color: var(--carrot); }
+.wb-trace p { margin: 0 0 6px; font: 500 .88rem/1.45 var(--f-body); }
+.wb-trace .tr-line { font: 13px var(--f-code); color: var(--straw); }
+.wb-trace .tr-note { color: var(--chaff); }
+.tr-events { margin: 0; padding: 0; list-style: none; font: 12.5px/1.6 var(--f-code); }

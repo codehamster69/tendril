@@ -201,6 +201,8 @@ export interface Editor {
   setSelectedBot(bot: number | null): void;
   /** Called with the bot id when a running-line mark in the gutter is clicked. */
   onBotMarkClick(cb: (bot: number) => void): void;
+  /** Hovering a line number reports that line (null when the pointer leaves); clicking a tick-column number reports it as pinned. */
+  onLineTrace(cb: (line: number | null, pinned: boolean) => void): void;
   onRun(cb: () => void): void;
   onChange(cb: () => void): void;
   onStepLine(cb: () => void): void;
@@ -287,6 +289,7 @@ const appliedLines = StateField.define<number[]>({
 });
 
 const markClick = new WeakMap<EditorView, (bot: number) => void>();
+const lineTrace = new WeakMap<EditorView, (line: number | null, pinned: boolean) => void>();
 const markGutter = gutter({
   class: 'cm-mark-gutter',
   domEventHandlers: {
@@ -351,6 +354,7 @@ const tickGutter = gutter({
   lineMarker: (v, block) => { const t = v.state.field(tickField).get(block.from); return t ? new TickMarker(t.ticks.toLocaleString(), t.hot) : null; },
   lineMarkerChange: (u) => u.docChanged || u.transactions.some((tr) => tr.effects.some((e) => e.is(setTicks))),
   initialSpacer: () => new TickMarker('0000', false),
+  domEventHandlers: { mousedown(view, block) { lineTrace.get(view)?.(view.state.doc.lineAt(block.from).number, true); return true; } },
 });
 
 // ---- plain-English errors under the line ------------------------------------------------------------------------
@@ -515,7 +519,7 @@ export function createEditor(container: HTMLElement, storageKey: string, fallbac
 
   const extensions: Extension[] = [
     themeC.of(editorTheme(prefs.theme)),
-    lineNumbers({ domEventHandlers: { mousedown: (v, block) => { toggleBp(lineAt(v, block)); return true; } } }),
+    lineNumbers({ domEventHandlers: { mousedown: (v, block) => { toggleBp(lineAt(v, block)); return true; }, mouseover: (v, block) => { lineTrace.get(v)?.(lineAt(v, block), false); return false; } } }),
     bpField, bpGutter, appliedLines, botMarks, heatMarks, markGutter, botLineDecorations, tickField, tickC.of(prefs.tickColumn ? tickGutter : []), lineMessages, inlineField,
     foldGutter({ openText: '⌄', closedText: '›' }), sproutFold, EditorState.allowMultipleSelections.of(true),
     EditorView.clickAddsSelectionRange.of((e) => e.altKey), rectangularSelection({ eventFilter: (e) => e.altKey && e.shiftKey }), crosshairCursor({ key: 'Alt' }),
@@ -635,6 +639,7 @@ export function createEditor(container: HTMLElement, storageKey: string, fallbac
     },
     setSelectedBot(bot) { selectedBot = bot; applyBotMarks(); },
     onBotMarkClick(cb) { markClick.set(view, cb); },
+    onLineTrace(cb) { lineTrace.set(view, cb); view.dom.addEventListener('mouseleave', () => cb(null, false)); },
   };
   mountEditorSettings(container, prefs, (next) => {
     const wasTabs = prefs.tabWidth;

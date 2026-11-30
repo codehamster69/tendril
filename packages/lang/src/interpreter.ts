@@ -67,6 +67,13 @@ export interface ScriptRun {
   readonly world: World; pending: LogEntry[]; errors: ScriptError[]; output: OutputLine[]; marks: Mark[]; paths: DrawnPath[];
   step(ticks: number): StepResult; stepLine(): StepResult; setBreakpoints(lines: Iterable<number>): void;
   debug(): BotDebug[]; lineHeat(): Map<number, number>; takeLog(): LogEntry[]; close(): void;
+  /**
+   * Client-side trace tags for the entries the last `takeLog()` returned: three numbers per entry, [source line, x, y] (the bot's tile
+   * after the action). Never part of the action log and never sent to the server.
+   */
+  takeTags(): number[];
+  /** Switch tagging on (the browser does; the server and CLI do not need it, so it costs them nothing). */
+  trace: boolean;
   /** Interpreter steps run so far, summed over every bot and tick. Deterministic: depends only on the program and the world. */
   readonly steps: number;
   /** True once the run stopped because it spent its `stepBudget`. */
@@ -121,6 +128,7 @@ export function binary(op: string, a: Value, b: Value): Value {
 
 class Run implements ScriptRun {
   pending: LogEntry[] = []; errors: ScriptError[] = []; output: OutputLine[] = []; marks: Mark[] = []; paths: DrawnPath[] = [];
+  private pendingTags: number[] = []; private lastTags: number[] = []; trace = false;
   private sellMemo = new Map<string, number>();
   private bots: BotState[] = []; private shared: RecordValue = Object.create(null) as RecordValue;
   private breakpoints = new Set<number>(); private heat = new Map<number, number>(); private cursor = 0;
@@ -246,6 +254,7 @@ class Run implements ScriptRun {
     const farm = FARM_OPS.includes(op);
     const entry: LogEntry = [this.world.tick, farm ? -1 : b.bot, op]; entry.push(...args);
     const result = applyAction(this.world, entry); this.pending.push(entry);
+    if (this.trace) { const at = this.world.bots[b.bot]; this.pendingTags.push(line, at ? at.x : 0, at ? at.y : 0); }
     if (op === OP.sellPlot && result === 0) explainSellRefusal(this.output, this.sellMemo, this.world, b.bot, args[0]!, args[1]!);
     if (!farm) yield { k: 'action', line };
     return result;
@@ -347,7 +356,8 @@ class Run implements ScriptRun {
   setBreakpoints(lines: Iterable<number>): void { this.breakpoints = new Set([...lines].filter((n) => Number.isInteger(n) && n > 0)); }
   debug(): BotDebug[] { return this.bots.map((b) => ({ bot: b.bot, line: b.line, status: b.status, vars: [...new Map([...b.globals, ...b.frames.at(-1)!.locals])].slice(0, 40).map(([name, value]) => ({ name, value: text(value).slice(0, 200) })), stack: b.frames.map((f) => ({ fn: f.fn, line: f.line })) })); }
   lineHeat(): Map<number, number> { return new Map(this.heat); }
-  takeLog(): LogEntry[] { return this.pending.splice(0); }
+  takeLog(): LogEntry[] { this.lastTags = this.pendingTags; this.pendingTags = []; return this.pending.splice(0); }
+  takeTags(): number[] { return this.lastTags; }
   close(): void { this.closed = true; this.bots = []; }
 }
 export interface RunOptions extends CompileOptions {

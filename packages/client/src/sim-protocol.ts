@@ -39,6 +39,8 @@ export interface StateMessage {
   errors: ScriptError[];
   diagnostics: Diagnostic[];
   log: LogEntry[];
+  /** Trace tags for `log`, three numbers per entry: [source line, x, y]. Client side only; empty after a lean step. */
+  tags: number[];
   saved: string; // Every full command is a recoverable checkpoint; '' after a light step.
   debug: BotDebug[];
   paused: { bot: number; line: number } | null;
