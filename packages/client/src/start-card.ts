@@ -62,21 +62,22 @@ export function mountStartCard({ loop, info, skip }: { loop: GameLoop; info: Sta
       ? el('ul', { class: 'start-orders' }, ...live.map((o) => el('li', { text: `${itemName(o.crop)} × ${o.qty} for ${fmt(o.reward)} coins, due tick ${fmt(o.deadline)}` })))
       : el('span', { text: 'None open yet. They arrive as the day goes on.' });
     const b = info.brief;
-    const parRow = b
-      ? (b.parText === null ? [] : [row('Beat this', el('span', { class: 'start-target' }, el('b', { text: b.parText }), ` is par: 90% of what a reference program earns on today's farms. ${b.practice ? 'Practice runs are never rated.' : 'Reach it, with a program on the slate, and the run is rated.'}`))])
-      : (info.par === null ? [] : [row('Par', `${fmt(info.par)} coins. Reach it and the run is rated.`)]);
+    // One "Beat this" row: the par and what the machine scored, with the hidden-farms line when a run is rated.
+    const machine = machineLine();
+    const beat = b
+      ? (b.parText === null && !machine.length ? [] : [row('Beat this', ...(b.parText === null ? [] : [el('span', { class: 'start-target' }, el('b', { text: b.parText }), ` is par: 90% of what a reference program earns on today's farms. ${b.practice ? 'Practice runs are never rated.' : 'Reach it, with a program on the slate, and the run is rated.'}`)]), ...machine, ...(b.hidden ? [el('span', { class: 'start-hidden', text: b.hidden })] : []))])
+      : (info.par === null && !machine.length ? [] : [row('Beat this', ...(info.par === null ? [] : [`${fmt(info.par)} coins. Reach it and the run is rated.`]), ...machine)]);
+    // One "Today" row: the weather, then the orders open at the start.
+    const today = row('Today', el('span', { class: 'start-weather', text: WEATHER[s.weather] ?? s.weather }), orders);
     body.replaceChildren(
       ...(b ? [el('blockquote', { class: 'start-notice', text: b.notice })] : []),
-      ...machineLine(),
       ...(b?.offline ? [el('p', { class: 'start-offline', role: 'status', text: OFFLINE_LINE })] : []),
       el('dl', { class: 'start-facts' },
         row(b ? b.name : 'Goal', info.goal),
         ...(b ? [row('Twists', b.twists.length === 1 ? b.twists[0]! : el('ul', { class: 'start-twists' }, ...b.twists.map((t) => el('li', { text: t }))))] : []),
-        ...parRow,
+        ...beat,
         row('Length', `${fmt(info.ticks)} ticks · about ${Math.round(info.ticks / TICKS_PER_SECOND)} s at 1×`),
-        ...(b?.hidden ? [row('Hidden farms', b.hidden)] : []),
-        row('Weather', WEATHER[s.weather] ?? s.weather),
-        row('Orders', orders)));
+        today));
   };
   const go = (): void => { dismissed = true; hide(); loop.run(); };
   start.addEventListener('click', go);

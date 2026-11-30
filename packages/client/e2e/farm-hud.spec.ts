@@ -74,21 +74,21 @@ test('Home reframes the farm after the camera was moved', async ({ page }) => {
   await expect.poll(async () => { const t = await target(page); return Math.hypot(t[0]! - home[0]!, t[2]! - home[2]!); }, { timeout: 15_000 }).toBeLessThan(0.05);
 });
 
-test('price lens is disabled without a market and enabled once one exists', async ({ page }) => {
+test('the lens picker has four lenses; Soil and Grid hold a second choice', async ({ page }) => {
   test.setTimeout(90_000); // software-rendered frames are slow
   await open(page);
-  const price = page.locator('#soil-overlay option[value="price"]');
-  await expect(price).toBeDisabled();
-  await expect(price).toHaveAttribute('title', /market/i);
-  // Choosing it anyway (script) falls back to the natural view.
-  await page.evaluate(() => window.tendril!.view.setLens('price'));
+  const lens = page.locator('#soil-overlay');
+  await expect(lens.locator('option')).toHaveText(['Natural', 'Soil', 'Growth', 'Grid']);
+  await expect(page.locator('#lens-sub')).toBeHidden();
+  await lens.selectOption('soil');
+  await expect(page.locator('#farm-canvas')).toHaveAttribute('data-overlay', 'moisture');
+  await page.locator('#lens-sub').selectOption('fatigue');
+  await expect(page.locator('#farm-canvas')).toHaveAttribute('data-overlay', 'fatigue');
+  await lens.selectOption('grid');
+  await page.locator('#lens-sub').selectOption('drop');
+  await expect(page.locator('#farm-canvas')).toHaveAttribute('data-overlay', 'drop');
+  await lens.selectOption('none');
   await expect(page.locator('#farm-canvas')).toHaveAttribute('data-overlay', 'none');
-  expect(await page.evaluate(() => window.tendril!.view.priceAvailable())).toBe(false);
-  await page.evaluate(() => window.tendril!.view.setMarket({ prices: [0, 300, 450, 100, 1200, 400, 500, 800, 0], multipliers: [1000, 1500, 1500, 1000, 2000, 1000, 500, 1000, 1000], shares: null }));
-  await expect(price).toBeEnabled();
-  await page.locator('#soil-overlay').selectOption('price');
-  await expect(page.locator('#farm-canvas')).toHaveAttribute('data-overlay', 'price');
-  await page.locator('#soil-overlay').selectOption('none');
 });
 
 test('clicking the minimap moves the camera', async ({ page }) => {

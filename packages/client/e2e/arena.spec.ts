@@ -39,9 +39,8 @@ test.beforeEach(async ({ context, page }) => {
 });
 
 async function open(page: Page, url: string): Promise<void> { await page.goto(url); await ready(page); }
-/** Open the "Arena & lessons" panel, where the challenge card lives now. */
-async function arenaPanel(page: Page): Promise<void> { await menu(page, 'arena'); await expect(page.locator('#panel-overlay')).toBeVisible(); }
-async function closePanel(page: Page): Promise<void> { await page.keyboard.press('Escape'); await expect(page.locator('#panel-overlay')).toBeHidden(); }
+/** Open Settings, where the "publish my program" and "a model wrote this" choices live now. */
+async function settingsView(page: Page): Promise<void> { await menu(page, 'settings'); await expect(page.locator('#settings-panel')).toBeVisible(); }
 /** Play the day through to sunset; resolves with the result card. */
 async function sunset(page: Page) {
   await expect(page.locator('#tp-sunset')).toBeEnabled();
@@ -52,11 +51,9 @@ async function sunset(page: Page) {
 test('signed out: run to end shows the result and copies the share text', async ({ page }) => {
   await mock(page, false);
   await open(page, '/?mode=daily');
-  await arenaPanel(page);
   await expect(page.locator('#arena-head')).toContainText(challenge.number > 0 ? `Daily farm ${label}` : 'Practice farm');
   await expect(page.locator('#arena-stats')).toContainText('Time left');
   await expect(page.locator('#arena-beat')).toHaveText('400 coins');
-  await closePanel(page);
   await expect(page.locator('#status')).toHaveAttribute('data-state', 'paused');
   const started = Date.now();
   const card = await sunset(page);
@@ -83,7 +80,6 @@ test('the daily shows no market while it is postponed (the countdown once schedu
     served = { ...challenge, rulesVersion: RULES_VERSION, market: { prices: b.p, multipliers: b.m, shares: null } };
   }
   await open(page, '/?mode=daily');
-  await arenaPanel(page);
   const market = page.locator('#arena-market');
   if (marketActive(date)) {
     await expect(market).toContainText("Today's market");
@@ -118,10 +114,9 @@ test('signed in: the finished run is submitted and the rank shown', async ({ pag
 test('signed in: the program goes with the run, the tick box publishes it, and tokens join the share text', async ({ page }) => {
   await mock(page, true, (body) => ({ status: 200, body: { ...entry, tokens: 112, ranks: { ...entry.ranks, brevity: 3 }, source: body.source } }));
   await open(page, '/?mode=daily');
-  await arenaPanel(page);
+  await settingsView(page);
   await expect(page.locator('#publish-source')).not.toBeChecked();
   await page.check('#publish-source');
-  await closePanel(page);
   const card = await sunset(page);
   await expect(card.locator('.rs-note')).toContainText('Your program is 112 tokens', { timeout: 15_000 });
   await expect(card.locator('.rs-medal').nth(2)).toContainText('3rd'); // Brevity rank 3
@@ -137,11 +132,10 @@ test('signed in: the program goes with the run, the tick box publishes it, and t
 test('signed in: ticking "a model wrote this" sends the model name with a published program, and is never downgraded to a human run', async ({ page }) => {
   await mock(page, true, (body) => (body.authorKind === 'model' ? { status: 422, body: { error: 'Source does not produce this run' } } : { status: 200, body: entry }));
   await open(page, '/?mode=daily');
-  await arenaPanel(page);
+  await settingsView(page);
   await expect(page.locator('#model-name')).toBeHidden();
   await page.check('#model-entry');
   await page.fill('#model-name', 'my-model-1');
-  await closePanel(page);
   await sunset(page);
   await expect.poll(() => submitted.length, { timeout: 15_000 }).toBe(1);
   expect(submitted[0]).toMatchObject({ authorKind: 'model', model: 'my-model-1', sourcePublic: true });
@@ -169,16 +163,10 @@ test('the Season tab opens this week\'s season, runs 6,000 ticks and highlights 
     return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'Sign in first.' }) });
   });
   await open(page, '/');
-  await menu(page, 'season');
+  await page.goto('/?mode=challenge&id=week'); // the Season tile is hidden from the menu; the link still works
   await ready(page);
-  await arenaPanel(page);
   await expect(page.locator('#arena-head')).toContainText('Weekly season #1');
-  await closePanel(page);
   await expect(page.locator('#mode-label')).toHaveText('Weekly season');
-  await page.click('#btn-menu');
-  await expect(page.locator('#menu-overlay a[aria-current="page"]')).toContainText('Season');
-  await expect(page.locator('#menu-overlay a[data-entry="live"]')).toContainText('Endless');
-  await page.keyboard.press('Escape');
   const started = Date.now();
   const card = await sunset(page);
   await expect(card).toBeVisible({ timeout: 30_000 });
@@ -199,9 +187,7 @@ test('a market day: the run is played and submitted under the day\'s prices (rul
   const prices = [0, 400, 300, 100, 600, 400, 500, 800]; // carrot at double its base price
   served = { ...challenge, rulesVersion: 4, market: { prices, multipliers: [0, 2000, 1000, 1000, 1000, 1000, 1000, 1000], shares: null } };
   await open(page, '/?mode=daily');
-  await arenaPanel(page);
-  await expect(page.locator('#arena-head')).toBeVisible();
-  await closePanel(page);
+  await expect(page.locator('#arena-head')).toBeAttached();
   const card = await sunset(page);
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => submitted.length).toBe(1);

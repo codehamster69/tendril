@@ -9,7 +9,7 @@ import { el, toast } from './palette';
 import { createPendingRuns } from './pending-run';
 import { goalLine, scoreText } from './goal-view';
 import { newPracticeSeed, practiceParam, practiceSearch } from './practice';
-import { declaredModel, modelBox, publishBox, submitWithProgram } from './publish';
+import { declaredModel, submitWithProgram } from './publish';
 import type { ProgramStatus } from './publish';
 
 export const CHALLENGE_ID = /^(?:week|[dsx]-[A-Za-z0-9_-]{1,40})$/; // `week` = the current season, resolved by the server
@@ -188,7 +188,7 @@ export function mountArena({ loop, api, challenge: c }: { loop: GameLoop; api: F
     ...(c.offline ? [el('p', { id: 'arena-offline', role: 'status', text: OFFLINE_LINE })] : [])) : null;
   const another = brief ? el('button', { id: 'btn-another-farm', class: 'hk-button', type: 'button', text: 'Try another farm', title: "Today's brief on a random farm. Never submitted." }) : null;
   another?.addEventListener('click', () => anotherFarm(c));
-  const body = el('div', { id: 'arena-body' }, ...(c.practice ? [] : [publishBox(), modelBox()]), el('h3', { text: brief ? `One brief. ${c.ticks.toLocaleString('en-US')} ticks. Your best program.` : `One seed. ${c.ticks.toLocaleString('en-US')} ticks. Your best program.` }), ...(briefEl ? [briefEl] : modLine ? [modLine] : []), ...(marketEl ? [marketEl] : []), stats, ...(another ? [another] : []));
+  const body = el('div', { id: 'arena-body' }, el('h3', { text: brief ? `One brief. ${c.ticks.toLocaleString('en-US')} ticks. Your best program.` : `One seed. ${c.ticks.toLocaleString('en-US')} ticks. Your best program.` }), ...(briefEl ? [briefEl] : modLine ? [modLine] : []), ...(marketEl ? [marketEl] : []), stats, ...(another ? [another] : []));
   host.append(head, body);
   // The card can be folded away so the editor always has room; it also scrolls if it is taller than the panel allows.
   fold.addEventListener('click', () => { const open = body.hidden; body.hidden = !open; fold.setAttribute('aria-expanded', String(open)); fold.textContent = open ? 'Hide details' : 'Show details'; });
