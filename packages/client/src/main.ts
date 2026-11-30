@@ -115,7 +115,7 @@ mountLiveCode({ loop, editor });
 if (!stress) mountDryRun({ loop, editor }); // after the stage: it adds a button to the transport bar
 if (!stress && sim.ranked) mountWelcomeBack({ sim, api, revealLine: (line) => editor.revealLine(line) });
 if (sim.ranked) mountAutoSync(api, sim, document.getElementById('mode-note'));
-window.addEventListener('tendril:snapshot', (event) => view.update((event as CustomEvent).detail));
+window.addEventListener('tendril:snapshot', (event) => { const snap = (event as CustomEvent).detail; view.update(snap); if (typeof snap?.unlocks === 'number') editor.setUnlocks(snap.unlocks); });
 
 declare global { interface Window { tendril?: { sim: RealSim; editor: typeof editor; loop: GameLoop; view: FarmView; perf: typeof perf } } }
 if (import.meta.env.DEV || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) window.tendril = { sim, editor, loop, view, perf };
