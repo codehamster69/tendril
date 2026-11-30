@@ -3,7 +3,7 @@ import { ready } from './game';
 
 const KEY = 'tendril.workbench.layout';
 /** The desktop app's bridge. Pop out is shown whenever the shell is there, so a browser test can stand it in. */
-const asDesktop = (page: Page): Promise<void> => page.addInitScript(() => { (window as unknown as { tendrilDesktop: object }).tendrilDesktop = {}; });
+const asDesktop = async (page: Page): Promise<void> => { await page.addInitScript(() => { (window as unknown as { tendrilDesktop: object }).tendrilDesktop = {}; }); };
 const groups = (page: Page): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll('.dv-groupview')].map((g) => [...g.querySelectorAll('.wb-tab-title')].map((t) => t.textContent).join('+')));
 
 test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1280, height: 800 }); });
