@@ -77,8 +77,8 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
       dockview-core:
-        specifier: 7.0.4
-        version: 7.0.4
+        specifier: 8.11.1
+        version: 8.11.1
       electron:
         specifier: ^45.6.1
         version: 45.6.1
@@ -2556,8 +2556,8 @@ packages:
   dmg-builder@26.18.0:
     resolution: {integrity: sha512-ozCGC54wi2C1RkS2v69y9lQxvoQ1Coh+iT8CmWiyY8y1ZuOKVvuNson2Hd+HEOs9+EZNNsOBbzKgQZ4SNqWd0w==}
 
-  dockview-core@7.0.4:
-    resolution: {integrity: sha512-AiIzD6ov153L/VuhqVBg5KD5oSAgJGH7L1xvzV/X+ghIEOTFfEQYEBGNd/ys+ZjQfdGRogHSeQ0v9JF/L6JrPg==}
+  dockview-core@8.11.1:
+    resolution: {integrity: sha512-i/SeMMke/i08MdFO9DvQNR06dZNGBIzP/V3oKw8lhxaZDltjUkv97ch6RKSmMbIb54X4Dr3Edotcc+p+nUwfZw==}
 
   dom-serializer@2.0.0:
     resolution: {integrity: sha512-wIkAryiqt/nV5EQKqQpo3SToSOV9J0DnbJqwK7Wv/Trc92zIAYZ4FlMu+JPFW1DfGFt81ZTCGgDEabffXeLyJg==}
@@ -6702,7 +6702,7 @@ snapshots:
       - electron-builder-squirrel-windows
       - supports-color
 
-  dockview-core@7.0.4: {}
+  dockview-core@8.11.1: {}
 
   dom-serializer@2.0.0:
     dependencies:

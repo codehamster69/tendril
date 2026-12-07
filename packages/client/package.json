@@ -33,7 +33,7 @@
     "@tendril/lang": "workspace:*",
     "@tendril/sim": "workspace:*",
     "@types/three": "^0.187.0",
-    "dockview-core": "7.0.4",
+    "dockview-core": "8.11.1",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "three": "^0.187.0",
