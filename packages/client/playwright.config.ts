@@ -13,10 +13,12 @@ export default defineConfig({
   // Two browsers on two cores starve each other (worker boot, frame-rate and clip-length specs), so CI runs one at a time.
   workers: process.env.CI ? 1 : undefined,
   // Timing specs still miss now and then on a shared 2-core runner (breakpoint step, auto-sync); one retry keeps real regressions red and reports the pass as flaky.
+  // CI shards split by test, not by file, so no shard gets stuck with the heaviest spec.
+  fullyParallel: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   use: { baseURL: `http://localhost:${port}`, launchOptions: { ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: [...(process.env.PW_CHROMIUM ? ['--no-sandbox'] : []), '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } },
   webServer: {
-    command: `pnpm exec vite build --outDir ${out} --emptyOutDir && pnpm exec vite preview --outDir ${out} --port ${port} --strictPort`,
+    command: `${process.env.PW_PREBUILT ? '' : `pnpm exec vite build --outDir ${out} --emptyOutDir && `}pnpm exec vite preview --outDir ${out} --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
     reuseExistingServer: false,
     timeout: 180_000,
