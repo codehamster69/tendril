@@ -12,15 +12,15 @@
   },
   "dependencies": {
     "@astrojs/mdx": "^8.2.0",
-    "@astrojs/sitemap": "^3.7.7",
+    "@astrojs/sitemap": "^3.7.8",
     "@tendril/lang": "workspace:*",
     "@tendril/sim": "workspace:*",
     "@vercel/analytics": "^1.6.1",
-    "astro": "^7.5.0"
+    "astro": "^7.5.2"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.0",
-    "satori": "^0.64.3",
+    "satori": "^0.67.0",
     "sharp": "0.35.6",
     "typescript": "^5.9.3"
   }
